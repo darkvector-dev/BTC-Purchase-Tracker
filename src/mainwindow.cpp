@@ -835,20 +835,41 @@ bool MainWindow::initializeDatabase() {
         }
     }
 
-    if (folder.isEmpty() || !QDir(folder).exists()) {
+    while (folder.isEmpty() || !QDir(folder).exists()) {
         DiagnosticLog::info(QStringLiteral("First setup started"));
-        // Anche la scelta della cartella precede la selezione della lingua:
-        // il messaggio deve quindi essere comprensibile in entrambe le lingue.
-        QMessageBox::information(
-            this,
-            QStringLiteral("Prima configurazione / First setup"),
-            QStringLiteral(
-                "Scegli la cartella in cui vuoi conservare il database degli acquisti.\n\n"
-                "Il file rimarrà in quella posizione anche aggiornando o spostando l'applicazione.\n\n"
-                "Choose the folder where you want to store the purchase database.\n\n"
-                "The file will remain in that location even if you update or move the application."
-            )
-        );
+        // La prima configurazione precede la scelta della lingua dell'interfaccia.
+        QMessageBox setup(this);
+        setup.setObjectName("firstSetupChoice");
+        setup.setIcon(QMessageBox::Question);
+        setup.setWindowTitle(QStringLiteral("Prima configurazione / First setup"));
+        setup.setText(QStringLiteral(
+            "Apri o crea un database, oppure ripristina un backup ZIP.\n"
+            "Open or create a database, or restore a ZIP backup."
+        ));
+        setup.setInformativeText(QStringLiteral(
+            "Scegliendo una cartella con un database esistente, i dati e la valuta verranno riconosciuti automaticamente.\n"
+            "Con il ripristino ZIP verrà creata una nuova cartella con il database e gli screenshot.\n\n"
+            "Selecting a folder with an existing database automatically loads its data and currency.\n"
+            "Restoring a ZIP creates a new folder with the database and screenshots."
+        ));
+        auto *openButton = setup.addButton(
+            QStringLiteral("Apri o crea database / Open or create database"), QMessageBox::AcceptRole);
+        openButton->setObjectName("openOrCreateDatabase");
+        auto *restoreButton = setup.addButton(
+            QStringLiteral("Ripristina backup ZIP / Restore ZIP backup"), QMessageBox::ActionRole);
+        restoreButton->setObjectName("restoreStartupBackup");
+        auto *cancelButton = setup.addButton(
+            QStringLiteral("Annulla / Cancel"), QMessageBox::RejectRole);
+        setup.setDefaultButton(openButton);
+        setup.setEscapeButton(cancelButton);
+        setup.exec();
+
+        if (setup.clickedButton() == restoreButton) {
+            if (restoreBackupAndOpen(true)) return true;
+            continue;
+        }
+        if (setup.clickedButton() != openButton) return false;
+
         folder = chooseDatabaseFolder(
             QStringLiteral("Scegli la cartella del database / Choose the database folder")
         );
@@ -1665,7 +1686,7 @@ void MainWindow::showAbout() {
             .arg(contactAddress, dialog.palette().color(QPalette::Text).name()), &dialog);
     contactEmail->setObjectName("contactEmail");
     contactEmail->setTextFormat(Qt::RichText);
-    contactEmail->setTextInteractionFlags(Qt::TextBrowserInteraction | Qt::TextSelectableByKeyboard);
+    contactEmail->setTextInteractionFlags(Qt::LinksAccessibleByMouse | Qt::LinksAccessibleByKeyboard);
     contactEmail->setAlignment(Qt::AlignCenter);
     connect(contactEmail, &QLabel::linkActivated, &dialog, [&dialog](const QString &link) {
         if (!QDesktopServices::openUrl(QUrl(link)))
@@ -2416,27 +2437,36 @@ void MainWindow::backupDatabase() {
 }
 
 void MainWindow::restoreBackup() {
+    if (restoreBackupAndOpen(false)) refresh();
+}
+
+bool MainWindow::restoreBackupAndOpen(bool firstSetup) {
     const QString source = QFileDialog::getOpenFileName(this,
-        L("Ripristina backup", "Restore backup"), QString(),
-        L("Backup (*.zip *.sqlite *.db)", "Backups (*.zip *.sqlite *.db)"));
-    if (source.isEmpty()) return;
-    const QString parent = chooseDatabaseFolder(
-        L("Scegli dove creare la cartella ripristinata", "Choose where to create the restored folder"));
-    if (parent.isEmpty()) return;
+        firstSetup
+            ? QStringLiteral("Ripristina backup ZIP / Restore ZIP backup")
+            : L("Ripristina backup", "Restore backup"),
+        QString(),
+        firstSetup ? QStringLiteral("ZIP (*.zip)")
+                   : L("Backup (*.zip *.sqlite *.db)", "Backups (*.zip *.sqlite *.db)"));
+    if (source.isEmpty()) return false;
+    const QString parent = chooseDatabaseFolder(firstSetup
+        ? QStringLiteral("Scegli dove creare la cartella ripristinata / Choose where to create the restored folder")
+        : L("Scegli dove creare la cartella ripristinata", "Choose where to create the restored folder"));
+    if (parent.isEmpty()) return false;
     QString restoredFolder, error;
     QApplication::setOverrideCursor(Qt::WaitCursor);
     const bool restored = FullBackup::restore(source, parent, &restoredFolder, &error);
     QApplication::restoreOverrideCursor();
     if (!restored) {
         QMessageBox::critical(this, L("Errore ripristino", "Restore error"), error);
-        return;
+        return false;
     }
     const QString oldPath = m_db.filePath();
     if (!openDatabaseAt(restoredFolder, true)) {
-        m_db.open(oldPath, &error);
-        return;
+        if (!oldPath.isEmpty()) m_db.open(oldPath, &error);
+        else m_db.close();
+        return false;
     }
-    refresh();
     int missing = 0;
     for (const auto &p : m_db.purchases()) {
         QString attachmentError;
@@ -2450,6 +2480,7 @@ void MainWindow::restoreBackup() {
     QMessageBox::information(this, L("Backup ripristinato", "Backup restored"),
         L("Il database ripristinato è ora attivo nella nuova cartella:\n",
           "The restored database is now active in the new folder:\n") + restoredFolder);
+    return true;
 }
 
 void MainWindow::openScreenshot(qint64 purchaseId) {

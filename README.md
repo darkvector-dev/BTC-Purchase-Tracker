@@ -19,6 +19,7 @@ It is designed to work without accounts, cloud services or wallet connections: y
 - **Full backup** ZIPs containing a consistent SQLite snapshot and all referenced screenshots, with a dedicated **Database → Restore backup…** command.
 - Automatic upgrade of existing databases, with a pre-upgrade SQLite copy for databases that contain purchases.
 - CSV import/export and the automatic CSV copy include notes and screenshot references. Old CSVs remain importable.
+- Restore a full ZIP backup directly during first setup or after resetting the app.
 - Developer contact in **Info → BTC Purchase Tracker**, with a clickable email address and a copy button.
 - The **BTC** label covers purchases received on-chain or through Lightning. Currency remains EUR or USD for each database.
 
@@ -29,6 +30,7 @@ It is designed to work without accounts, cloud services or wallet connections: y
 - **Backup completo** in ZIP con una copia coerente del database SQLite e tutti gli screenshot associati, con il comando **Database → Ripristina backup…**.
 - Aggiornamento automatico dei vecchi database, preceduto da una copia SQLite per gli archivi che contengono acquisti.
 - Importazione/esportazione CSV e copia CSV automatica comprendono note e riferimenti agli screenshot. I vecchi CSV restano importabili.
+- Ripristino di un backup ZIP direttamente durante la prima configurazione o dopo il reset.
 - Contatto dello sviluppatore in **Info → BTC Purchase Tracker**, con indirizzo email cliccabile e pulsante per copiarlo.
 - L’etichetta **BTC** comprende gli acquisti ricevuti on-chain o tramite Lightning. Ogni database mantiene la propria valuta EUR o USD.
 
@@ -107,7 +109,10 @@ The application stores its data locally in:
 
 `btc-purchase-tracker.sqlite`
 
-On first launch, you choose the folder where the database will be stored.
+On first launch, choose **Open or create database** to select the database folder,
+or **Restore ZIP backup** to recover a complete backup directly. An existing
+database in the selected folder is opened with its stored currency. A newly created
+database prompts for EUR or USD. A restored ZIP loads its stored currency automatically.
 
 ## EUR and USD databases
 
@@ -255,6 +260,17 @@ while retaining the Allegati folder, manual backups and exported documents.
 
 ### Full backup and restore
 
+During **First setup**, including the first launch after an application reset,
+choose **Restore ZIP backup** to recover your database and screenshots without
+creating an empty database first. Select the ZIP, then choose the parent folder
+for the newly restored directory. The currency comes from the restored database.
+Cancelling the file/folder selection or encountering a restore error returns you
+to the first-setup choices.
+
+**Open or create database** follows the folder-selection flow. Existing databases
+load automatically; a new database prompts for its permanent currency.
+
+
 **Full backup** creates an ordinary, unencrypted ZIP containing:
 
 - **btc-purchase-tracker.sqlite**, produced using SQLite's consistent snapshot operation
@@ -311,6 +327,17 @@ control. Do not put wallet secrets or RoboSats recovery credentials into notes
 or screenshots. The diagnostic log excludes note text and screenshot contents.
 
 ## Note, screenshot e backup — guida italiana
+
+Alla **Prima configurazione**, anche dopo il reset dell’app, puoi scegliere
+**Apri o crea database** oppure **Ripristina backup ZIP**. La prima opzione
+permette di selezionare una cartella e apre automaticamente un database esistente,
+oppure chiede EUR/USD per crearne uno nuovo.
+
+Con **Ripristina backup ZIP** scegli direttamente lo ZIP e la cartella principale
+di destinazione. Il programma recupera database e screenshot in una nuova cartella
+e carica la valuta salvata. Se annulli la selezione del file o della destinazione,
+oppure il ripristino fallisce, torni alle scelte della prima configurazione.
+
 
 In **Nuovo acquisto** o **Modifica acquisto**, il campo facoltativo **Note**
 accetta più righe. In tabella compare un’anteprima; passando il mouse si legge il

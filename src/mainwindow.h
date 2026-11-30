@@ -42,6 +42,7 @@ private slots:
 
 private:
     bool initializeDatabase();
+    bool restoreBackupAndOpen(bool firstSetup);
     bool openDatabaseAt(const QString &folder, bool remember = true);
     bool chooseInitialCurrency(AppCurrency::Currency *currency);
     void buildUi();

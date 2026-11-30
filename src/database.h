@@ -16,6 +16,9 @@ struct Purchase {
     qint64 euroCents = 0;
     qint64 sats = 0;
     QString txid;
+    QString notes;
+    QString screenshot; // Percorso relativo gestito, oppure vuoto.
+    QString screenshotSource; // Solo durante il salvataggio, mai nel database.
 };
 
 class Database {
@@ -42,6 +45,7 @@ public:
 
 private:
     bool ensureSchema(QString *error);
+    bool migratePurchaseDetails(QString *error);
     bool loadCurrency(QString *error);
     QString uniqueConnectionName() const;
 

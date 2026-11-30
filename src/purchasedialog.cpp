@@ -3,6 +3,11 @@
 #include "language.h"
 
 #include <QDateEdit>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QImageReader>
+#include <QHBoxLayout>
+#include <QPlainTextEdit>
 #include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QLabel>
@@ -46,6 +51,14 @@ PurchaseDialog::PurchaseDialog(
     m_sats = new QLineEdit(this);
     m_sats->setPlaceholderText(L("es. 78489,696901", "e.g. 78489.696901"));
     m_txid = new QLineEdit(this);
+    m_notes = new QPlainTextEdit(this);
+    m_notes->setObjectName("purchaseNotes");
+    m_notes->setPlaceholderText(L(
+        "ID ordine, coordinatore, metodo di pagamento, altri dettagli…",
+        "Order ID, coordinator, payment method, other details…"));
+    m_notes->setMaximumHeight(110);
+    m_screenshotLabel = new QLabel(this);
+    m_screenshotLabel->setWordWrap(true);
 
     if (initial) {
         m_purchase = *initial;
@@ -55,6 +68,7 @@ PurchaseDialog::PurchaseDialog(
         m_btc->setText(CsvUtils::satsToBtc(initial->sats));
         m_sats->setText(QString::number(initial->sats));
         m_txid->setText(initial->txid);
+        m_notes->setPlainText(initial->notes);
     }
 
     auto *form = new QFormLayout;
@@ -66,14 +80,59 @@ PurchaseDialog::PurchaseDialog(
             : L("Euro spesi", "Euro spent"),
         m_amount
     );
-    form->addRow("BTC on-chain", m_btc);
+    form->addRow("BTC", m_btc);
     form->addRow("Satoshi", m_sats);
     form->addRow(L("TX / ID transazione", "TX / Transaction ID"), m_txid);
+    form->addRow(L("Note", "Notes"), m_notes);
+    auto *screenshotButtons = new QHBoxLayout;
+    auto *attach = new QPushButton(L("Aggiungi screenshot…", "Add screenshot…"), this);
+    auto *remove = new QPushButton(L("Rimuovi associazione", "Remove association"), this);
+    remove->setToolTip(L(
+        "La copia già salvata nella cartella Allegati viene conservata.",
+        "The copy already saved in the Allegati folder is kept."));
+    screenshotButtons->addWidget(attach);
+    screenshotButtons->addWidget(remove);
+    form->addRow(L("Screenshot", "Screenshot"), m_screenshotLabel);
+    form->addRow(screenshotButtons);
+    const auto updateScreenshot = [this, remove] {
+        const QString selected = m_purchase.screenshotSource.isEmpty()
+            ? m_purchase.screenshot : m_purchase.screenshotSource;
+        QString label = L("Nessuno screenshot", "No screenshot");
+        if (!selected.isEmpty()) {
+            label = m_purchase.screenshotSource.isEmpty()
+                ? L("Screenshot salvato", "Saved screenshot")
+                : m_screenshotLabel->fontMetrics().elidedText(QFileInfo(selected).fileName(),
+                    Qt::ElideMiddle, 300);
+        }
+        m_screenshotLabel->setText(label);
+        m_screenshotLabel->setToolTip(selected);
+        remove->setEnabled(!selected.isEmpty());
+    };
+    updateScreenshot();
+    connect(attach, &QPushButton::clicked, this, [this, updateScreenshot] {
+        const QString source = QFileDialog::getOpenFileName(this,
+            L("Scegli screenshot", "Choose screenshot"), QString(),
+            L("Immagini (*.png *.jpg *.jpeg *.bmp)", "Images (*.png *.jpg *.jpeg *.bmp)"));
+        if (source.isEmpty()) return;
+        QImageReader reader(source);
+        if (!reader.canRead()) {
+            QMessageBox::warning(this, L("Screenshot non valido", "Invalid screenshot"),
+                L("Il file non è un'immagine leggibile.", "The file is not a readable image."));
+            return;
+        }
+        m_purchase.screenshotSource = source;
+        updateScreenshot();
+    });
+    connect(remove, &QPushButton::clicked, this, [this, updateScreenshot] {
+        m_purchase.screenshot.clear();
+        m_purchase.screenshotSource.clear();
+        updateScreenshot();
+    });
 
     auto *note = new QLabel(
         L(
-            "BTC e satoshi sono sincronizzati. Puoi incollare anche sats frazionari: vengono arrotondati al satoshi intero più vicino per il valore on-chain.",
-            "BTC and satoshi are synchronized. You can also paste fractional sats: they are rounded to the nearest whole satoshi for the on-chain value."
+            "BTC e satoshi sono sincronizzati. Puoi incollare anche sats frazionari: vengono arrotondati al satoshi intero più vicino.",
+            "BTC and satoshi are synchronized. You can also paste fractional sats: they are rounded to the nearest whole satoshi."
         ),
         this
     );
@@ -133,6 +192,7 @@ void PurchaseDialog::validateAndAccept() {
     p.date = m_date->date();
     p.site = m_site->text().trimmed();
     p.txid = m_txid->text().trimmed();
+    p.notes = m_notes->toPlainText();
 
     // Validate on save (also if the dialog stays open across midnight).
     // Do not clamp the editor: an old out-of-range record must remain visible

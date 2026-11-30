@@ -1,13 +1,34 @@
 # BTC Purchase Tracker
 
-**BTC Purchase Tracker** is a simple, local desktop application for recording Bitcoin purchases over time.
+**BTC Purchase Tracker** is a local desktop application for recording Bitcoin purchases, comparing
+purchase prices, and keeping order notes and screenshots alongside your history.
 
 It is designed to work without accounts, cloud services or wallet connections: your purchase history is stored in a local SQLite database under your control.
 
-**Version:** 1.3.0<br>
+**Version:** 1.4.0<br>
 **Platforms:** Windows x64 · Linux x86_64 · macOS Apple Silicon (M1 and later)<br>
 **Interface languages:** Italian · English  
 **Currencies:** EUR · USD
+
+## Changes in 1.4.0 / Novità della 1.4.0
+
+**English**
+
+- Optional multiline **Notes**, searchable globally or through the dedicated Notes filter.
+- One optional screenshot per purchase, copied into the managed **Allegati** folder and opened from the table.
+- **Full backup** ZIPs containing a consistent SQLite snapshot and all referenced screenshots, with a dedicated **Database → Restore backup…** command.
+- Automatic upgrade of existing databases, with a pre-upgrade SQLite copy for databases that contain purchases.
+- CSV import/export and the automatic CSV copy include notes and screenshot references. Old CSVs remain importable.
+- The **BTC** label covers purchases received on-chain or through Lightning. Currency remains EUR or USD for each database.
+
+**Italiano**
+
+- Campo facoltativo **Note** su più righe, incluso nella ricerca globale e nel filtro dedicato.
+- Uno screenshot facoltativo per acquisto, copiato nella cartella gestita **Allegati** e apribile dalla tabella.
+- **Backup completo** in ZIP con una copia coerente del database SQLite e tutti gli screenshot associati, con il comando **Database → Ripristina backup…**.
+- Aggiornamento automatico dei vecchi database, preceduto da una copia SQLite per gli archivi che contengono acquisti.
+- Importazione/esportazione CSV e copia CSV automatica comprendono note e riferimenti agli screenshot. I vecchi CSV restano importabili.
+- L’etichetta **BTC** comprende gli acquisti ricevuti on-chain o tramite Lightning. Ogni database mantiene la propria valuta EUR o USD.
 
 ## Changes in 1.3.0 / Novità della 1.3.0
 
@@ -44,6 +65,8 @@ e i file CSV esistenti restano compatibili.
 
 - Record purchase date, site / exchange, amount spent, BTC, satoshi and TX / transaction ID
 - Add, edit and delete purchases
+- Keep multiline order notes and one screenshot with each purchase
+- Open saved screenshots directly from the purchase table
 - View total fiat spent, total BTC purchased and total satoshi
 - Calculate the average purchase price per BTC
 - Calculate the average monthly DCA spending for the selected period
@@ -54,16 +77,17 @@ e i file CSV esistenti restano compatibili.
 - Inspect all purchases on the same date and their daily spending total
 - View monthly spending on a vertical bar chart
 - Sort purchase data directly from the table
-- Search purchases by date, exchange, amount, BTC / satoshi or TX / transaction ID
+- Search purchases by date, exchange, amount, BTC / satoshi, TX / transaction ID or notes
 - Combine live search with the year filter and recalculate visible totals, averages and charts
 - Click summary values to copy them to the clipboard
 - Import purchases from CSV with validation and duplicate detection
 - Export the complete purchase history to CSV
-- Export a purchase report to PDF
-- Create manual SQLite database backups
+- Export a purchase report, including notes and screenshot references, to PDF
+- Create full ZIP backups containing the SQLite database and referenced screenshots
+- Restore full ZIP backups or previous SQLite backups into a new folder
 - Automatically maintain a CSV safety copy next to the database
 - Choose where the database is stored on first launch
-- Move the active database to another folder while retaining the previous copy as a safety backup
+- Copy the active database and referenced screenshots to another folder while retaining the previous folder as a safety copy
 - Switch the interface between Italian and English
 - Export a diagnostic log for troubleshooting
 - Optional project support through a Lightning BOLT12 Offer
@@ -126,13 +150,15 @@ Each purchase can contain:
 - BTC
 - satoshi
 - TX / transaction ID
+- optional multiline notes
+- one optional screenshot
 
 BTC and satoshi remain mathematically consistent when entering or importing data.
 
 ## Search and filters
 
 The year filter can be combined with a live search across all purchase fields or
-limited to date, exchange, amount, BTC / satoshi or TX / transaction ID.
+limited to date, exchange, amount, BTC / satoshi, TX / transaction ID or notes.
 
 Search results immediately update the visible table, totals, average purchase
 price, monthly DCA average and charts. Press `Ctrl+F` on Windows/Linux or `Cmd+F` on macOS to focus the search field; clear the field to return to the complete view for the selected year.
@@ -193,7 +219,155 @@ in the same folder as the active SQLite database.
 
 The file is refreshed after relevant database operations, providing an additional human-readable copy of the purchase history.
 
-For a complete application backup, the SQLite database itself remains the primary file to preserve.
+This CSV includes purchase notes and relative screenshot references. It contains
+text only. Use **Full backup** to preserve both the database and its associated images.
+
+## Notes, screenshots and backups
+
+### Purchase notes and screenshots
+
+Open **New purchase** or **Edit purchase** to enter optional multiline notes.
+The table shows a short preview; hovering shows the full note. Notes are included
+in global search and the **Notes** search filter. They are also included in CSV
+exports, the automatic CSV copy and PDF reports.
+
+Use **Add screenshot…** to select one readable PNG, JPEG or BMP image per purchase.
+The selected image is copied when you save the purchase. Cancelling the dialog
+does not copy it. The saved copy is independent of the original file.
+
+The database stores the relative reference to the managed copy. Images live in
+**Allegati**, next to **btc-purchase-tracker.sqlite**, under unique names derived
+from their contents. This avoids collisions between screenshots with the same
+original filename and allows the application to detect modified files.
+
+Click **Open screenshot** in the table to use the system's default image viewer.
+To replace a missing or modified image, edit the purchase and select the image again.
+The application does not embed screenshots into PDF reports; it prints their references.
+
+Replacing a screenshot, removing its association or deleting a purchase keeps
+the previous managed image on disk. Failed saves may also leave an unreferenced
+copy. Full ZIP backups include only screenshots referenced by the database
+snapshot. These retained files can be kept for recovery; they are not automatically
+deleted. **Reset application** removes the database, automatic CSV and settings,
+while retaining the Allegati folder, manual backups and exported documents.
+
+### Full backup and restore
+
+**Full backup** creates an ordinary, unencrypted ZIP containing:
+
+- **btc-purchase-tracker.sqlite**, produced using SQLite's consistent snapshot operation
+- every screenshot referenced by that snapshot, under **Allegati/**
+
+The backup is written to a temporary file and replaces the destination only after
+it has been completed successfully. Missing or modified referenced screenshots
+cause the backup to fail, preserving any previous ZIP at that destination.
+
+Choose **Database → Restore backup…**, select the ZIP and choose a destination
+parent folder. The app validates the archive, extracts it into a new uniquely named
+**BTC-restored-…** folder, verifies the screenshot contents, then opens that restored
+database. The previously active database folder is retained.
+
+The restore command also accepts older **.sqlite** and **.db** backups. If screenshot
+copies are available in an Allegati folder next to that SQLite file, they are copied.
+Otherwise their references are retained and the app reports the missing images so
+you can attach them again. A standalone SQLite file cannot contain the external images.
+
+Full backups use the ZIP32 stored-file format. Each complete archive must be
+smaller than **4 GiB** and contain fewer than **65,535 files**, including the database.
+The restore command supports the ZIP profile written by this application.
+ZIP64, encrypted archives, compressed/repacked ZIPs and arbitrary ZIP contents
+are not accepted. The ZIP can also be extracted using a standard archive manager.
+For manual transfer, copy the database and the Allegati folder together.
+
+### CSV transfer and compatibility
+
+The existing CSV columns keep their order. **Notes** (or **Note**) and **Screenshot**
+are appended. CSV exports contain text and relative image references, without image
+bytes. Multiline notes, quotes and separators are escaped and read back correctly.
+
+To import both text and screenshots via CSV, place the **Allegati** folder next
+to the CSV before importing. Available images are verified and copied into the
+active database's Allegati folder when valid purchases are saved. If an image
+is missing, its reference is retained and the app reports its absence.
+Use full ZIP backups for a complete transfer with the fewest manual steps.
+
+CSVs from previous versions can be imported with empty notes and screenshots.
+Existing TX/ID duplicate detection is retained: a matching nonempty TX/ID skips
+that purchase, including its notes and attachment. Reimporting purchases with
+an empty TX/ID can add duplicates.
+
+When opening a database that lacks the new fields, the app adds them in a
+transaction. Existing records receive empty values. Before upgrading a database
+containing purchases, a uniquely named **.pre-1.4.0-….sqlite** snapshot is written
+next to it. If the upgrade fails, the app reports the error.
+Use version **1.4.0 or later** to manage notes, screenshots and full ZIP backups.
+Earlier application versions do not manage those additions.
+
+Database files, CSVs, ZIP backups, notes and screenshots are stored without
+application-level encryption. Keep private order information in a location you
+control. Do not put wallet secrets or RoboSats recovery credentials into notes
+or screenshots. The diagnostic log excludes note text and screenshot contents.
+
+## Note, screenshot e backup — guida italiana
+
+In **Nuovo acquisto** o **Modifica acquisto**, il campo facoltativo **Note**
+accetta più righe. In tabella compare un’anteprima; passando il mouse si legge il
+testo completo. Le note rientrano nella ricerca globale, nel filtro **Note**,
+nei CSV e nel report PDF.
+
+Con **Aggiungi screenshot…** scegli un’immagine PNG, JPEG o BMP leggibile.
+È previsto **uno screenshot per acquisto**. Al salvataggio il programma crea
+una copia nella cartella **Allegati**, accanto al database. Puoi quindi spostare
+o eliminare il file originale. Se annulli la finestra, la selezione viene scartata.
+Il database conserva un riferimento relativo alla copia gestita, che ha un nome
+derivato dal contenuto dell’immagine.
+
+Clicca **Apri screenshot** nella tabella per aprirla con il visualizzatore del
+sistema. Per sostituire un’immagine mancante o modificata, apri **Modifica** e
+selezionala nuovamente. I PDF riportano note e riferimenti ai file; le immagini
+restano nella cartella Allegati.
+
+**Backup completo** crea uno ZIP con una copia coerente del database e tutti
+gli screenshot associati agli acquisti. Se un’immagine associata manca o è
+stata modificata, il backup fallisce e l’eventuale ZIP precedente viene conservato.
+Per recuperarlo usa **Database → Ripristina backup…**. Scegli il file e la cartella
+principale di destinazione. Il programma controlla il contenuto, crea una nuova
+cartella **BTC-restored-…** e apre il database recuperato. La cartella del database
+precedente viene conservata.
+
+Sono accettati anche i vecchi backup **.sqlite/.db**. Gli screenshot vengono copiati
+se la relativa cartella Allegati si trova accanto al file SQLite selezionato.
+Per gli eventuali riferimenti senza immagine compare un avviso. Per un trasferimento
+manuale completo, copia insieme database e cartella Allegati.
+
+Lo ZIP completo deve essere inferiore a **4 GiB**, con meno di **65.535 file**.
+Il comando di ripristino accetta gli ZIP prodotti dal tracker. Gli archivi
+ricompressi, cifrati o ZIP64 richiedono un’estrazione manuale con un gestore archivi.
+Il formato ZIP del tracker è privo di compressione e cifratura.
+
+I CSV includono le colonne aggiuntive **Note** e **Screenshot**, con testo e
+riferimenti relativi. Per trasferire anche le immagini tramite CSV, colloca
+Allegati accanto al CSV prima dell’importazione. Le immagini disponibili vengono
+verificate e copiate al salvataggio degli acquisti importati; quelle mancanti sono
+segnalate. Il CSV automatico conserva gli stessi dati testuali. Per una copia
+completa usa lo ZIP. Le righe con TX/ID non vuoto già presente vengono saltate,
+comprese note e immagine; le righe senza TX/ID possono essere duplicate reimportandole.
+
+I vecchi database vengono aggiornati automaticamente con i campi facoltativi.
+Se contengono acquisti, prima dell’aggiornamento viene creata una copia SQLite
+**.pre-1.4.0-….sqlite** nella stessa cartella. I vecchi CSV restano importabili.
+Per gestire le nuove informazioni utilizza la versione 1.4.0 o successiva.
+
+Rimuovere l’associazione, sostituire lo screenshot o eliminare un acquisto
+conserva sul disco le immagini già copiate. Anche un salvataggio fallito può
+lasciare una copia non associata. Lo ZIP include soltanto quelle associate
+agli acquisti della copia del database. **Ripristina applicazione…** conserva
+la cartella Allegati, i backup manuali e i documenti esportati.
+
+Database, CSV, note, immagini e ZIP sono privi di cifratura applicativa.
+Conservali in una posizione sotto il tuo controllo ed evita di inserire segreti
+del wallet o credenziali di recupero RoboSats nelle note o negli screenshot.
+Il log diagnostico esclude il testo delle note e il contenuto delle immagini.
 
 ## Diagnostic log
 
@@ -268,14 +442,14 @@ sha256sum -c checksums.txt --ignore-missing
 On Windows, calculate the hash of the downloaded ZIP in PowerShell using the corresponding command, then compare it with the value in `checksums.txt`:
 
 ```powershell
-Get-FileHash .\BTC-Purchase-Tracker-1.3.0-Windows-x64.zip -Algorithm SHA256
-Get-FileHash .\BTC-Purchase-Tracker-1.3.0-x86_64.zip -Algorithm SHA256
+Get-FileHash .\BTC-Purchase-Tracker-1.4.0-Windows-x64.zip -Algorithm SHA256
+Get-FileHash .\BTC-Purchase-Tracker-1.4.0-x86_64.zip -Algorithm SHA256
 ```
 
 On macOS, put the DMG and its matching `.dmg.sha256` file in the same folder:
 
 ```bash
-shasum -a 256 -c BTC-Purchase-Tracker-1.3.0-macOS-arm64.dmg.sha256
+shasum -a 256 -c BTC-Purchase-Tracker-1.4.0-macOS-arm64.dmg.sha256
 ```
 
 A matching checksum checks file integrity against that checksum; it is not a publisher signature.
@@ -322,7 +496,7 @@ The repository includes a GitHub Actions workflow for generating a portable Wind
 Run **Actions → Build macOS Apple Silicon → Run workflow** on GitHub.
 The workflow is `.github/workflows/macos.yml`; it also runs on `v*` tags.
 It uses the native Apple Silicon `macos-15` runner, Qt 6.8.3, and runs the tests
-before packaging. Download the `BTC-Purchase-Tracker-1.3.0-macOS-arm64`
+before packaging. Download the `BTC-Purchase-Tracker-1.4.0-macOS-arm64`
 artifact and extract the DMG and its checksum from the artifact ZIP.
 The dependency-source artifact is for maintainers.
 

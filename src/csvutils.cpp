@@ -1,5 +1,8 @@
 #include "csvutils.h"
 #include "language.h"
+#include "attachments.h"
+#include <QFileInfo>
+#include <QDir>
 
 #include <QFile>
 #include <QLocale>
@@ -22,6 +25,7 @@ QStringList parseLine(const QString &line, QChar delimiter) {
     QStringList cells;
     QString cell;
     bool quoted = false;
+    bool quotedCell = false;
     for (qsizetype i = 0; i < line.size(); ++i) {
         const QChar c = line[i];
         if (c == '"') {
@@ -30,15 +34,17 @@ QStringList parseLine(const QString &line, QChar delimiter) {
                 ++i;
             } else {
                 quoted = !quoted;
+                quotedCell = true;
             }
         } else if (c == delimiter && !quoted) {
-            cells << cell.trimmed();
+            cells << (quotedCell ? cell : cell.trimmed());
             cell.clear();
+            quotedCell = false;
         } else {
             cell += c;
         }
     }
-    cells << cell.trimmed();
+    cells << (quotedCell ? cell : cell.trimmed());
     return cells;
 }
 
@@ -341,6 +347,9 @@ CsvImportResult importFile(const QString &path, const Database &db) {
     const int iSats = find({"satoshi", "sats", "sat"});
     const int iTx   = find({"tx", "txid", "transaction id", "id transazione", "tx / id transazione", "tx / transaction id"});
 
+    const int iNotes = find({"note", "notes"});
+    const int iScreenshot = find({"screenshot"});
+
     const bool useUsd = db.currency() == AppCurrency::Currency::UsDollar;
     const int iAmount = useUsd ? iUsd : iEuro;
     const int iWrongCurrency = useUsd ? iEuro : iUsd;
@@ -369,7 +378,19 @@ CsvImportResult importFile(const QString &path, const Database &db) {
     int lineNo = 1;
     while (!in.atEnd()) {
         ++lineNo;
-        const QString line = in.readLine();
+        QString line = in.readLine();
+        const int recordLine = lineNo;
+        bool quoted = line.count('"') % 2 != 0;
+        while (quoted && !in.atEnd()) {
+            const QString next = in.readLine();
+            line += '\n' + next;
+            ++lineNo;
+            if (next.count('"') % 2 != 0) quoted = !quoted;
+        }
+        if (quoted) {
+            result.errors << L("Riga %1: virgolette non chiuse.", "Row %1: unclosed quotes.").arg(recordLine);
+            break;
+        }
         if (line.trimmed().isEmpty()) continue;
         const QStringList cells = parseLine(line, delimiter);
         auto get = [&](int i)->QString { return (i >= 0 && i < cells.size()) ? cells[i].trimmed() : QString(); };
@@ -390,7 +411,19 @@ CsvImportResult importFile(const QString &path, const Database &db) {
         p.txid = get(iTx);
         if (p.txid.isNull())
             p.txid = QStringLiteral("");
+        p.notes = iNotes >= 0 && iNotes < cells.size() ? cells[iNotes] : QStringLiteral("");
+        p.screenshot = get(iScreenshot);
         QStringList rowErrors;
+        if (!p.screenshot.isEmpty()) {
+            if (!Attachments::validReference(p.screenshot)) {
+                rowErrors << L("riferimento screenshot non valido", "invalid screenshot reference");
+            } else {
+                const QString sourceDatabase = QFileInfo(path).absoluteDir().filePath("btc-purchase-tracker.sqlite");
+                QString attachmentError;
+                if (Attachments::verify(sourceDatabase, p.screenshot, &attachmentError))
+                    p.screenshotSource = Attachments::path(sourceDatabase, p.screenshot);
+            }
+        }
         if (!p.date.isValid()) {
             rowErrors << L("data non valida", "invalid date");
         } else if (p.date < minimumPurchaseDate || p.date > maximumPurchaseDate) {

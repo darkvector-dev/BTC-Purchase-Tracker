@@ -98,12 +98,15 @@ bool matches(
         return matchesBitcoin(purchase, trimmed);
     case Field::Transaction:
         return containsText(purchase.txid, trimmed);
+    case Field::Notes:
+        return containsText(purchase.notes, trimmed);
     case Field::All:
         return matchesDate(purchase.date, trimmed)
             || containsText(purchase.site, trimmed)
             || matchesAmount(purchase, trimmed, currency)
             || matchesBitcoin(purchase, trimmed)
-            || containsText(purchase.txid, trimmed);
+            || containsText(purchase.txid, trimmed)
+            || containsText(purchase.notes, trimmed);
     }
 
     return false;

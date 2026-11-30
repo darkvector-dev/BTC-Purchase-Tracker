@@ -6,6 +6,8 @@
 
 class QDateEdit;
 class QLineEdit;
+class QPlainTextEdit;
+class QLabel;
 
 class PurchaseDialog : public QDialog {
     Q_OBJECT
@@ -29,6 +31,8 @@ private:
     QLineEdit *m_btc{};
     QLineEdit *m_sats{};
     QLineEdit *m_txid{};
+    QPlainTextEdit *m_notes{};
+    QLabel *m_screenshotLabel{};
     AppCurrency::Currency m_currency{AppCurrency::Currency::Euro};
     Purchase m_purchase;
 };

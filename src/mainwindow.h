@@ -31,6 +31,8 @@ private slots:
     void exportPdf();
     void showMonthlySummary();
     void backupDatabase();
+    void restoreBackup();
+    void openScreenshot(qint64 purchaseId);
     void showDatabasePath();
     void changeDatabaseFolder();
     void resetApplication();
@@ -100,6 +102,7 @@ private:
 
     QAction *m_showPathAction{};
     QAction *m_changeFolderAction{};
+    QAction *m_restoreBackupAction{};
     QAction *m_italianAction{};
     QAction *m_englishAction{};
     QAction *m_resetAction{};

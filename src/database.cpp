@@ -1,4 +1,5 @@
 #include "database.h"
+#include "attachments.h"
 
 #include <QDir>
 #include <QFile>
@@ -186,7 +187,7 @@ bool Database::ensureSchema(QString *error) {
         if (error) *error = q.lastError().text();
         return false;
     }
-    return true;
+    return migratePurchaseDetails(error);
 }
 
 bool Database::loadCurrency(QString *error) {
@@ -247,7 +248,7 @@ bool Database::setCurrency(AppCurrency::Currency currency, QString *error) {
 QVector<Purchase> Database::purchases(QString *error) const {
     QVector<Purchase> out;
     QSqlQuery q(m_db);
-    if (!q.exec("SELECT id, purchase_date, site, euro_cents, sats, txid FROM purchases ORDER BY purchase_date DESC, id DESC")) {
+    if (!q.exec("SELECT id, purchase_date, site, euro_cents, sats, txid, notes, screenshot FROM purchases ORDER BY purchase_date DESC, id DESC")) {
         if (error) *error = q.lastError().text();
         return out;
     }
@@ -259,21 +260,26 @@ QVector<Purchase> Database::purchases(QString *error) const {
         p.euroCents = q.value(3).toLongLong();
         p.sats = q.value(4).toLongLong();
         p.txid = q.value(5).toString();
+        p.notes = q.value(6).toString();
+        p.screenshot = q.value(7).toString();
         out.push_back(p);
     }
     return out;
 }
 
-bool Database::addPurchase(const Purchase &p, QString *error) {
-    if (!validatePositiveValues(p, error))
-        return false;
+bool Database::addPurchase(const Purchase &input, QString *error) {
+    Purchase p = input;
+    if (!validatePositiveValues(p, error)) return false;
+    if (!Attachments::prepare(m_filePath, &p, error)) return false;
     QSqlQuery q(m_db);
-    q.prepare("INSERT INTO purchases (purchase_date, site, euro_cents, sats, txid) VALUES (?, ?, ?, ?, ?)");
+    q.prepare("INSERT INTO purchases (purchase_date, site, euro_cents, sats, txid, notes, screenshot) VALUES (?, ?, ?, ?, ?, ?, ?)");
     q.addBindValue(p.date.toString(Qt::ISODate));
     q.addBindValue(p.site);
     q.addBindValue(p.euroCents);
     q.addBindValue(p.sats);
     q.addBindValue(p.txid.isNull() ? QStringLiteral("") : p.txid);
+    q.addBindValue(p.notes.isNull() ? QStringLiteral("") : p.notes);
+    q.addBindValue(p.screenshot.isNull() ? QStringLiteral("") : p.screenshot);
     if (!q.exec()) {
         if (error) *error = q.lastError().text();
         return false;
@@ -281,16 +287,19 @@ bool Database::addPurchase(const Purchase &p, QString *error) {
     return true;
 }
 
-bool Database::updatePurchase(const Purchase &p, QString *error) {
-    if (!validatePositiveValues(p, error))
-        return false;
+bool Database::updatePurchase(const Purchase &input, QString *error) {
+    Purchase p = input;
+    if (!validatePositiveValues(p, error)) return false;
+    if (!Attachments::prepare(m_filePath, &p, error)) return false;
     QSqlQuery q(m_db);
-    q.prepare("UPDATE purchases SET purchase_date=?, site=?, euro_cents=?, sats=?, txid=? WHERE id=?");
+    q.prepare("UPDATE purchases SET purchase_date=?, site=?, euro_cents=?, sats=?, txid=?, notes=?, screenshot=? WHERE id=?");
     q.addBindValue(p.date.toString(Qt::ISODate));
     q.addBindValue(p.site);
     q.addBindValue(p.euroCents);
     q.addBindValue(p.sats);
     q.addBindValue(p.txid.isNull() ? QStringLiteral("") : p.txid);
+    q.addBindValue(p.notes.isNull() ? QStringLiteral("") : p.notes);
+    q.addBindValue(p.screenshot.isNull() ? QStringLiteral("") : p.screenshot);
     q.addBindValue(p.id);
     if (!q.exec()) {
         if (error) *error = q.lastError().text();
@@ -324,23 +333,29 @@ bool Database::txidExists(const QString &txid, qint64 excludeId) const {
     return q.exec() && q.next();
 }
 
-bool Database::addPurchasesTransaction(const QVector<Purchase> &rows, QString *error) {
+bool Database::addPurchasesTransaction(const QVector<Purchase> &input, QString *error) {
+    QVector<Purchase> rows = input;
     for (const auto &p : rows) {
         if (!validatePositiveValues(p, error))
             return false;
+    }
+    for (auto &p : rows) {
+        if (!Attachments::prepare(m_filePath, &p, error)) return false;
     }
     if (!m_db.transaction()) {
         if (error) *error = m_db.lastError().text();
         return false;
     }
     QSqlQuery q(m_db);
-    q.prepare("INSERT INTO purchases (purchase_date, site, euro_cents, sats, txid) VALUES (?, ?, ?, ?, ?)");
+    q.prepare("INSERT INTO purchases (purchase_date, site, euro_cents, sats, txid, notes, screenshot) VALUES (?, ?, ?, ?, ?, ?, ?)");
     for (const auto &p : rows) {
         q.bindValue(0, p.date.toString(Qt::ISODate));
         q.bindValue(1, p.site);
         q.bindValue(2, p.euroCents);
         q.bindValue(3, p.sats);
         q.bindValue(4, p.txid.isNull() ? QStringLiteral("") : p.txid);
+        q.bindValue(5, p.notes.isNull() ? QStringLiteral("") : p.notes);
+        q.bindValue(6, p.screenshot.isNull() ? QStringLiteral("") : p.screenshot);
         if (!q.exec()) {
             m_db.rollback();
             if (error) *error = q.lastError().text();
@@ -363,4 +378,58 @@ QPair<qint64, qint64> Database::totals(QString *error) const {
     }
     if (q.next()) return {q.value(0).toLongLong(), q.value(1).toLongLong()};
     return {0, 0};
+}
+
+bool Database::migratePurchaseDetails(QString *error) {
+    QSqlQuery columns(m_db);
+    if (!columns.exec("PRAGMA table_info(purchases)")) {
+        if (error) *error = columns.lastError().text();
+        return false;
+    }
+    QStringList missing{QStringLiteral("notes"), QStringLiteral("screenshot")};
+    while (columns.next()) missing.removeAll(columns.value(1).toString());
+    columns.finish();
+    if (missing.isEmpty()) return true;
+
+    QSqlQuery count(m_db);
+    if (!count.exec("SELECT COUNT(*) FROM purchases") || !count.next()) {
+        if (error) *error = count.lastError().text();
+        return false;
+    }
+    const bool containsPurchases = count.value(0).toLongLong() > 0;
+    count.finish();
+    if (containsPurchases) {
+        const QString backupPath = m_filePath + ".pre-1.4.0-"
+            + QUuid::createUuid().toString(QUuid::WithoutBraces) + ".sqlite";
+        if (!backupTo(backupPath, error)) return false;
+    }
+
+    if (!m_db.transaction()) {
+        if (error) *error = m_db.lastError().text();
+        return false;
+    }
+    QSqlQuery migration(m_db);
+    // Rileggi dentro la transazione per gestire anche un aggiornamento concorrente.
+    for (const auto &name : missing) {
+        if (!migration.exec("PRAGMA table_info(purchases)")) {
+            if (error) *error = migration.lastError().text();
+            m_db.rollback();
+            return false;
+        }
+        bool exists = false;
+        while (migration.next()) exists |= migration.value(1).toString() == name;
+        migration.finish();
+        if (!exists && !migration.exec(
+                "ALTER TABLE purchases ADD COLUMN " + name + " TEXT NOT NULL DEFAULT ''")) {
+            if (error) *error = migration.lastError().text();
+            m_db.rollback();
+            return false;
+        }
+    }
+    if (!m_db.commit()) {
+        if (error) *error = m_db.lastError().text();
+        m_db.rollback();
+        return false;
+    }
+    return true;
 }

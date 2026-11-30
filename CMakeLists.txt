@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(BTCPurchaseTracker VERSION 1.3.0 LANGUAGES CXX)
+project(BTCPurchaseTracker VERSION 1.4.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -23,6 +23,10 @@ add_executable(btc-purchase-tracker
     src/purchasedialog.cpp
     src/purchasedialog.h
     src/database.cpp
+    src/attachments.cpp
+    src/attachments.h
+    src/backup.cpp
+    src/backup.h
     src/database.h
     src/monthlystats.cpp
     src/monthlystats.h
@@ -39,6 +43,10 @@ if(BUILD_TESTING)
     add_executable(btc-purchase-tracker-tests
         tests/tests.cpp
         src/database.cpp
+        src/attachments.cpp
+        src/attachments.h
+        src/backup.cpp
+        src/backup.h
         src/database.h
         src/monthlystats.cpp
         src/monthlystats.h
@@ -53,12 +61,26 @@ if(BUILD_TESTING)
     target_link_libraries(btc-purchase-tracker-tests PRIVATE Qt6::Core Qt6::Sql)
     add_test(NAME btc-purchase-tracker-tests COMMAND btc-purchase-tracker-tests)
 
+    add_executable(btc-purchase-details-tests
+        tests/details_tests.cpp
+        src/database.cpp
+        src/attachments.cpp
+        src/backup.cpp
+        src/csvutils.cpp
+        src/searchfilter.cpp
+    )
+    target_include_directories(btc-purchase-details-tests PRIVATE src)
+    target_link_libraries(btc-purchase-details-tests PRIVATE Qt6::Core Qt6::Sql)
+    add_test(NAME btc-purchase-details-tests COMMAND btc-purchase-details-tests)
+
     add_executable(btc-purchase-dialog-tests
         tests/purchasedialog_tests.cpp
         src/purchasedialog.cpp
         src/purchasedialog.h
         src/csvutils.cpp
         src/database.cpp
+        src/attachments.cpp
+        src/attachments.h
     )
     target_include_directories(btc-purchase-dialog-tests PRIVATE src)
     target_link_libraries(btc-purchase-dialog-tests PRIVATE Qt6::Widgets Qt6::Sql)

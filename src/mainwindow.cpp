@@ -1,4 +1,7 @@
 #include "mainwindow.h"
+#include "attachments.h"
+#include "backup.h"
+#include <QTemporaryDir>
 #include "csvutils.h"
 #include "diagnosticlog.h"
 #include "currency.h"
@@ -591,7 +594,7 @@ constexpr auto kOrg = "BTCPurchaseTracker";
 constexpr auto kApp = "BTCPurchaseTracker";
 constexpr auto kDbKey = "databaseFolder";
 constexpr auto kWindowGeometryKey = "ui/windowGeometry";
-constexpr auto kTableHeaderStateKey = "ui/tableHeaderStateV2";
+constexpr auto kTableHeaderStateKey = "ui/tableHeaderStateV3";
 constexpr auto kDbName = "btc-purchase-tracker.sqlite";
 constexpr auto kAutoCsvName = "btc_purchase_tracker_autobackup.csv";
 
@@ -635,9 +638,10 @@ bool writeAutomaticCsvBackup(const Database &db, QString *error = nullptr) {
     out << L("Data", "Date") << delimiter
         << L("Sito / exchange", "Site / exchange") << delimiter
         << amountHeader << delimiter
-        << "BTC on-chain" << delimiter
+        << "BTC" << delimiter
         << "Satoshi" << delimiter
-        << L("TX / ID transazione", "TX / Transaction ID") << "\n";
+        << L("TX / ID transazione", "TX / Transaction ID") << delimiter
+        << L("Note", "Notes") << delimiter << "Screenshot" << "\n";
 
     for (const auto &p : rows) {
         QString btc = CsvUtils::satsToBtc(p.sats);
@@ -648,7 +652,9 @@ bool writeAutomaticCsvBackup(const Database &db, QString *error = nullptr) {
             << AppCurrency::plainAmount(p.euroCents, db.currency()) << delimiter
             << btc << delimiter
             << p.sats << delimiter
-            << CsvUtils::csvEscape(p.txid, delimiter) << "\n";
+            << CsvUtils::csvEscape(p.txid, delimiter) << delimiter
+            << CsvUtils::csvEscape(p.notes, delimiter) << delimiter
+            << CsvUtils::csvEscape(p.screenshot, delimiter) << "\n";
     }
 
     QString totalBtc = CsvUtils::satsToBtc(sats);
@@ -1033,7 +1039,7 @@ void MainWindow::buildUi() {
     outer->addWidget(chartBox);
 
     m_table = new QTableWidget(this);
-    m_table->setColumnCount(7);
+    m_table->setColumnCount(9);
     m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_table->setSelectionMode(QAbstractItemView::SingleSelection);
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -1046,12 +1052,14 @@ void MainWindow::buildUi() {
     // Larghezze iniziali usate solo finché l'utente non le personalizza.
     // Dal secondo avvio vengono ripristinate esattamente quelle salvate.
     m_table->setColumnWidth(0, 110);
-    m_table->setColumnWidth(1, 180);
+    m_table->setColumnWidth(1, 145);
     m_table->setColumnWidth(2, 120);
-    m_table->setColumnWidth(3, 150);
-    m_table->setColumnWidth(4, 140);
+    m_table->setColumnWidth(3, 130);
+    m_table->setColumnWidth(4, 105);
     m_table->setColumnWidth(5, 135);
-    m_table->setColumnWidth(6, 300);
+    m_table->setColumnWidth(6, 180);
+    m_table->setColumnWidth(7, 175);
+    m_table->setColumnWidth(8, 145);
 
     outer->addWidget(m_table, 1);
 
@@ -1076,6 +1084,7 @@ void MainWindow::buildUi() {
     m_databaseMenu = menuBar()->addMenu(QString());
     m_showPathAction = m_databaseMenu->addAction(QString(), this, &MainWindow::showDatabasePath);
     m_changeFolderAction = m_databaseMenu->addAction(QString(), this, &MainWindow::changeDatabaseFolder);
+    m_restoreBackupAction = m_databaseMenu->addAction(QString(), this, &MainWindow::restoreBackup);
 
     m_settingsMenu = menuBar()->addMenu(QString());
     m_languageMenu = m_settingsMenu->addMenu(QString());
@@ -1148,7 +1157,13 @@ void MainWindow::buildUi() {
         m_searchField->selectAll();
     });
 
-    connect(m_table, &QTableWidget::cellDoubleClicked, this, [this](int, int){ editPurchase(); });
+    connect(m_table, &QTableWidget::cellDoubleClicked, this, [this](int, int column) {
+        if (column != 8) editPurchase();
+    });
+    connect(m_table, &QTableWidget::cellClicked, this, [this](int row, int column) {
+        if (column == 8 && !m_table->item(row, column)->text().isEmpty())
+            openScreenshot(m_table->item(row, column)->data(Qt::UserRole).toLongLong());
+    });
 
     applyLanguage();
 }
@@ -1219,6 +1234,8 @@ void MainWindow::applyLanguage() {
             "TX / ID",
             static_cast<int>(PurchaseSearch::Field::Transaction)
         );
+        m_searchMode->addItem(L("Note", "Notes"),
+            static_cast<int>(PurchaseSearch::Field::Notes));
         const int wantedIndex = m_searchMode->findData(selectedSearchMode);
         m_searchMode->setCurrentIndex(wantedIndex >= 0 ? wantedIndex : 0);
     }
@@ -1240,10 +1257,12 @@ void MainWindow::applyLanguage() {
         L("Data", "Date"),
         L("Sito / exchange", "Site / exchange"),
         AppCurrency::code(m_db.currency()),
-        "BTC on-chain",
+        "BTC",
         "Satoshi",
         L("Prezzo/BTC", "Price/BTC"),
-        L("TX / ID transazione", "TX / Transaction ID")
+        L("TX / ID transazione", "TX / Transaction ID"),
+        L("Note", "Notes"),
+        "Screenshot"
     });
     m_table->horizontalHeaderItem(5)->setToolTip(L(
         "Prezzo effettivo per 1 BTC: importo registrato diviso per i BTC registrati.",
@@ -1255,7 +1274,8 @@ void MainWindow::applyLanguage() {
     m_importButton->setText(L("Importa CSV", "Import CSV"));
     m_exportCsvButton->setText(L("Esporta CSV", "Export CSV"));
     m_exportPdfButton->setText(L("Esporta PDF", "Export PDF"));
-    m_backupButton->setText(L("Backup database", "Database backup"));
+    m_backupButton->setText(L("Backup completo", "Full backup"));
+    m_restoreBackupAction->setText(L("Ripristina backup…", "Restore backup…"));
 
     m_databaseMenu->setTitle("Database");
     m_showPathAction->setText(L("Mostra percorso", "Show path"));
@@ -1323,10 +1343,13 @@ void MainWindow::updateSearchPlaceholder() {
             "Full or partial TX / ID"
         ));
         break;
+    case PurchaseSearch::Field::Notes:
+        m_searchField->setPlaceholderText(L("Testo delle note o ID ordine", "Notes text or order ID"));
+        break;
     case PurchaseSearch::Field::All:
         m_searchField->setPlaceholderText(L(
-            "Data, exchange, importo, BTC/sats o TX/ID",
-            "Date, exchange, amount, BTC/sats or TX/ID"
+            "Data, exchange, importo, BTC/sats, TX/ID o note",
+            "Date, exchange, amount, BTC/sats, TX/ID or notes"
         ));
         break;
     }
@@ -1359,11 +1382,11 @@ void MainWindow::resetApplication() {
         "Do you want to completely reset BTC Purchase Tracker?"
     ));
     first.setInformativeText(L(
-        "Il database corrente e il CSV automatico verranno eliminati definitivamente. "
+        "Il database corrente e il CSV automatico verranno eliminati definitivamente. Gli screenshot nella cartella Allegati saranno conservati. "
         "Saranno cancellate anche tutte le impostazioni dell'applicazione.\n\n"
         "I backup manuali e i file CSV/PDF esportati NON verranno eliminati. "
         "Il log diagnostico tecnico verrà conservato.",
-        "The current database and automatic CSV will be permanently deleted. "
+        "The current database and automatic CSV will be permanently deleted. Screenshots in the Allegati folder will be kept. "
         "All application settings will also be cleared.\n\n"
         "Manual backups and exported CSV/PDF files will NOT be deleted. "
         "The technical diagnostic log will be kept."
@@ -1593,7 +1616,7 @@ void MainWindow::showAbout() {
     title->setFont(titleFont);
     title->setAlignment(Qt::AlignCenter);
 
-    auto *version = new QLabel(L("Versione 1.3.0", "Version 1.3.0"), &dialog);
+    auto *version = new QLabel(L("Versione 1.4.0", "Version 1.4.0"), &dialog);
     version->setAlignment(Qt::AlignCenter);
 
     auto *description = new QLabel(
@@ -1760,6 +1783,19 @@ void MainWindow::refresh() {
             setSortable(5, QStringLiteral("—"), 0.0);
         }
         set(6, p.txid);
+        QString preview = p.notes.simplified();
+        if (preview.size() > 70) preview = preview.left(70) + QStringLiteral("…");
+        set(7, preview);
+        m_table->item(r, 7)->setToolTip("<qt>" + p.notes.toHtmlEscaped().replace("\n", "<br>") + "</qt>");
+        set(8, p.screenshot.isEmpty() ? QString() : L("Apri screenshot", "Open screenshot"));
+        if (!p.screenshot.isEmpty()) {
+            auto *link = m_table->item(r, 8);
+            QFont font = link->font();
+            font.setUnderline(true);
+            link->setFont(font);
+            link->setToolTip(L("Clicca per aprire lo screenshot. Per sostituirlo usa Modifica.",
+                              "Click to open the screenshot. Use Edit to replace it."));
+        }
 
     }
 
@@ -2011,6 +2047,21 @@ void MainWindow::importCsv() {
 
     DiagnosticLog::info(QStringLiteral("CSV import started"));
     const auto result = CsvUtils::importFile(path, m_db);
+    int missingScreenshots = 0;
+    for (const auto &p : result.validRows) {
+        if (!p.screenshot.isEmpty() && p.screenshotSource.isEmpty()) {
+            QString attachmentError;
+            if (!Attachments::verify(m_db.filePath(), p.screenshot, &attachmentError))
+                ++missingScreenshots;
+        }
+    }
+    if (missingScreenshots > 0)
+        QMessageBox::information(this, L("Screenshot nel CSV", "Screenshots in CSV"),
+            L("%1 acquisti hanno un riferimento a uno screenshot non disponibile. "
+              "Puoi associarlo nuovamente da Modifica acquisto. Per trasferire tutto usa il backup completo.",
+              "%1 purchases reference an unavailable screenshot. "
+              "You can attach it again in Edit purchase. Use Full backup to transfer everything.")
+                .arg(missingScreenshots));
     if (result.validRows.isEmpty()) {
         DiagnosticLog::warning(QStringLiteral("CSV import found no valid rows | duplicates=%1 | errors=%2")
             .arg(result.duplicateRows).arg(result.errors.size()));
@@ -2173,9 +2224,10 @@ void MainWindow::exportCsv() {
     out << L("Data", "Date") << d
         << L("Sito / exchange", "Site / exchange") << d
         << amountHeader << d
-        << "BTC on-chain" << d
+        << "BTC" << d
         << "Satoshi" << d
-        << L("TX / ID transazione", "TX / Transaction ID") << "\n";
+        << L("TX / ID transazione", "TX / Transaction ID") << d
+        << L("Note", "Notes") << d << "Screenshot" << "\n";
 
     for (const auto &p : rows) {
         QString btc = CsvUtils::satsToBtc(p.sats);
@@ -2186,7 +2238,9 @@ void MainWindow::exportCsv() {
             << AppCurrency::plainAmount(p.euroCents, m_db.currency()) << d
             << btc << d
             << p.sats << d
-            << CsvUtils::csvEscape(p.txid,d) << "\n";
+            << CsvUtils::csvEscape(p.txid,d) << d
+            << CsvUtils::csvEscape(p.notes,d) << d
+            << CsvUtils::csvEscape(p.screenshot,d) << "\n";
     }
 
     const auto [amountCents,sats]=m_db.totals();
@@ -2268,7 +2322,7 @@ void MainWindow::exportPdf() {
             htmlEscape(CsvUtils::formatSats(sats))
         );
 
-    html += QString("<table><tr><th>%1</th><th>%2</th><th>%3</th><th>BTC on-chain</th><th>Satoshi</th><th>%4</th></tr>")
+    html += QString("<table><tr><th>%1</th><th>%2</th><th>%3</th><th>BTC</th><th>Satoshi</th><th>%4</th></tr>")
         .arg(
             L("Data", "Date"),
             L("Sito / exchange", "Site / exchange"),
@@ -2286,6 +2340,12 @@ void MainWindow::exportPdf() {
                 htmlEscape(CsvUtils::formatSats(p.sats)),
                 htmlEscape(p.txid)
             );
+        if (!p.notes.isEmpty())
+            html += "<tr><td colspan='6'><b>" + L("Note", "Notes") + "</b> "
+                + htmlEscape(p.notes).replace("\n", "<br>") + "</td></tr>";
+        if (!p.screenshot.isEmpty())
+            html += "<tr><td colspan='6'>Screenshot "
+                + htmlEscape(p.screenshot) + "</td></tr>";
     }
 
     html += "</table>";
@@ -2308,32 +2368,73 @@ void MainWindow::exportPdf() {
 }
 
 void MainWindow::backupDatabase() {
-    const QString path = QFileDialog::getSaveFileName(
-        this,
-        L("Backup database", "Database backup"),
-        "btc-purchase-tracker-backup.sqlite",
-        L("SQLite (*.sqlite *.db);;Tutti i file (*)", "SQLite (*.sqlite *.db);;All files (*)")
-    );
+    QString path = QFileDialog::getSaveFileName(this,
+        L("Backup completo", "Full backup"), "btc-purchase-tracker-backup.zip", "ZIP (*.zip)");
     if (path.isEmpty()) return;
-
+    if (!path.endsWith(".zip", Qt::CaseInsensitive)) path += ".zip";
     QString error;
-    if (!m_db.backupTo(path, &error)) {
-        DiagnosticLog::error(QStringLiteral("Database backup failed: %1").arg(error));
-        QMessageBox::critical(
-            this,
-            L("Errore", "Error"),
-            L("Impossibile creare il backup del database.\n\n", "Unable to create the database backup.\n\n")
-                + error
-        );
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    const bool saved = FullBackup::create(m_db, path, &error);
+    QApplication::restoreOverrideCursor();
+    if (!saved) {
+        QMessageBox::critical(this, L("Errore backup", "Backup error"), error);
         return;
     }
+    QMessageBox::information(this, L("Backup completato", "Backup complete"),
+        L("Database e screenshot salvati nello ZIP.", "Database and screenshots saved in the ZIP."));
+}
 
-    DiagnosticLog::info(QStringLiteral("Database backup completed"));
-    QMessageBox::information(
-        this,
-        L("Backup completato", "Backup complete"),
-        L("Backup creato correttamente.", "Backup created successfully.")
-    );
+void MainWindow::restoreBackup() {
+    const QString source = QFileDialog::getOpenFileName(this,
+        L("Ripristina backup", "Restore backup"), QString(),
+        L("Backup (*.zip *.sqlite *.db)", "Backups (*.zip *.sqlite *.db)"));
+    if (source.isEmpty()) return;
+    const QString parent = chooseDatabaseFolder(
+        L("Scegli dove creare la cartella ripristinata", "Choose where to create the restored folder"));
+    if (parent.isEmpty()) return;
+    QString restoredFolder, error;
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    const bool restored = FullBackup::restore(source, parent, &restoredFolder, &error);
+    QApplication::restoreOverrideCursor();
+    if (!restored) {
+        QMessageBox::critical(this, L("Errore ripristino", "Restore error"), error);
+        return;
+    }
+    const QString oldPath = m_db.filePath();
+    if (!openDatabaseAt(restoredFolder, true)) {
+        m_db.open(oldPath, &error);
+        return;
+    }
+    refresh();
+    int missing = 0;
+    for (const auto &p : m_db.purchases()) {
+        QString attachmentError;
+        if (!p.screenshot.isEmpty() && !Attachments::verify(m_db.filePath(), p.screenshot, &attachmentError))
+            ++missing;
+    }
+    if (missing > 0)
+        QMessageBox::warning(this, L("Screenshot mancanti", "Missing screenshots"),
+            L("Il backup SQLite contiene %1 riferimenti senza immagini. Associale nuovamente da Modifica acquisto.",
+              "The SQLite backup contains %1 references without images. Attach them again in Edit purchase.").arg(missing));
+    QMessageBox::information(this, L("Backup ripristinato", "Backup restored"),
+        L("Il database ripristinato è ora attivo nella nuova cartella:\n",
+          "The restored database is now active in the new folder:\n") + restoredFolder);
+}
+
+void MainWindow::openScreenshot(qint64 purchaseId) {
+    for (const auto &p : m_db.purchases()) {
+        if (p.id != purchaseId || p.screenshot.isEmpty()) continue;
+        QString error;
+        if (!Attachments::verify(m_db.filePath(), p.screenshot, &error)) {
+            QMessageBox::warning(this, L("Screenshot non disponibile", "Screenshot unavailable"), error);
+            return;
+        }
+        if (!QDesktopServices::openUrl(QUrl::fromLocalFile(
+                Attachments::path(m_db.filePath(), p.screenshot))))
+            QMessageBox::warning(this, L("Errore apertura", "Open error"),
+                L("Impossibile aprire il visualizzatore di immagini.", "Unable to open the image viewer."));
+        return;
+    }
 }
 
 void MainWindow::showDatabasePath() {
@@ -2382,6 +2483,19 @@ void MainWindow::changeDatabaseFolder() {
         return;
     }
 
+    Database copiedDatabase;
+    if (!copiedDatabase.open(newPath, &error)) {
+        QFile::remove(newPath);
+        QMessageBox::critical(this, L("Errore copia", "Copy error"), error);
+        return;
+    }
+    const auto copiedRows = copiedDatabase.purchases(&error);
+    copiedDatabase.close();
+    if (!error.isEmpty() || !Attachments::copyReferenced(oldPath, newPath, copiedRows, &error)) {
+        QFile::remove(newPath);
+        QMessageBox::critical(this, L("Errore copia screenshot", "Screenshot copy error"), error);
+        return;
+    }
     if (!openDatabaseAt(folder, true)) {
         m_db.open(oldPath, &error);
         return;

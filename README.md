@@ -19,6 +19,7 @@ It is designed to work without accounts, cloud services or wallet connections: y
 - **Full backup** ZIPs containing a consistent SQLite snapshot and all referenced screenshots, with a dedicated **Database → Restore backup…** command.
 - Automatic upgrade of existing databases, with a pre-upgrade SQLite copy for databases that contain purchases.
 - CSV import/export and the automatic CSV copy include notes and screenshot references. Old CSVs remain importable.
+- Developer contact in **Info → BTC Purchase Tracker**, with a clickable email address and a copy button.
 - The **BTC** label covers purchases received on-chain or through Lightning. Currency remains EUR or USD for each database.
 
 **Italiano**
@@ -28,6 +29,7 @@ It is designed to work without accounts, cloud services or wallet connections: y
 - **Backup completo** in ZIP con una copia coerente del database SQLite e tutti gli screenshot associati, con il comando **Database → Ripristina backup…**.
 - Aggiornamento automatico dei vecchi database, preceduto da una copia SQLite per gli archivi che contengono acquisti.
 - Importazione/esportazione CSV e copia CSV automatica comprendono note e riferimenti agli screenshot. I vecchi CSV restano importabili.
+- Contatto dello sviluppatore in **Info → BTC Purchase Tracker**, con indirizzo email cliccabile e pulsante per copiarlo.
 - L’etichetta **BTC** comprende gli acquisti ricevuti on-chain o tramite Lightning. Ogni database mantiene la propria valuta EUR o USD.
 
 ## Changes in 1.3.0 / Novità della 1.3.0
@@ -376,6 +378,20 @@ A diagnostic log can be exported from the **Info** menu when troubleshooting is 
 The exported log is limited to approximately **200 KB** and contains technical application events only. It does not include purchase amounts, BTC / satoshi values, transaction notes, TX / IDs or the Lightning BOLT12 Offer.
 
 The user's home-directory path is masked when it appears in operating-system error messages.
+
+## Developer contact / Contatti
+
+For questions or bug reports, open **Info → BTC Purchase Tracker**.
+Click **darkvector.shimmy735@passfwd.com** to open your configured email
+application, or use **Copy email** and paste the address into your email service.
+You can also write directly to this address. Include the application version,
+operating system and steps needed to reproduce a problem.
+
+Per domande o segnalazioni, apri **Info → BTC Purchase Tracker**.
+Clicca **darkvector.shimmy735@passfwd.com** per aprire il programma di posta
+configurato, oppure usa **Copia email** e incolla l’indirizzo nel tuo servizio
+di posta. Puoi anche scrivere direttamente a questo indirizzo. Nelle segnalazioni
+indica versione del programma, sistema operativo e passaggi per riprodurre il problema.
 
 ## Downloads
 

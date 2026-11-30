@@ -10,6 +10,7 @@ purchase, alongside your existing amounts and purchase-price history.
 - Create a **Full backup** ZIP containing a consistent database snapshot and every referenced screenshot.
 - Restore ZIP backups through **Database → Restore backup…** into a new folder. Previous SQLite backups are also accepted.
 - Export and import notes and relative screenshot references through CSV, including multiline text. PDF reports include notes and file references.
+- Contact the developer from **Info → BTC Purchase Tracker**, using the clickable email address or **Copy email** button.
 - The **BTC** label supports recording purchases received on-chain or through Lightning. EUR/USD databases and Italian/English interface options are supported.
 
 Existing databases are upgraded automatically. Databases containing purchases
@@ -31,6 +32,7 @@ screenshot per ogni acquisto, insieme agli importi e allo storico dei prezzi.
 - Crea un **Backup completo** in ZIP con una copia coerente del database e tutti gli screenshot associati.
 - Recupera lo ZIP da **Database → Ripristina backup…** in una nuova cartella. Sono accettati anche i precedenti backup SQLite.
 - Esporta e importa tramite CSV note e riferimenti relativi agli screenshot, anche con testo su più righe. Il report PDF comprende note e riferimenti ai file.
+- Contatta lo sviluppatore da **Info → BTC Purchase Tracker**, tramite indirizzo email cliccabile o pulsante **Copia email**.
 - L’etichetta **BTC** comprende gli acquisti ricevuti on-chain o tramite Lightning. Sono supportati i database EUR/USD e l’interfaccia italiano/inglese.
 
 I database esistenti vengono aggiornati automaticamente. Se contengono acquisti,

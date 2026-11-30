@@ -1654,6 +1654,33 @@ void MainWindow::showAbout() {
     disclaimer->setWordWrap(true);
     disclaimer->setAlignment(Qt::AlignCenter);
 
+    const QString contactAddress = QStringLiteral("darkvector.shimmy735@passfwd.com");
+    auto *contactCaption = new QLabel(
+        L("Contatta lo sviluppatore", "Contact the developer"), &dialog);
+    contactCaption->setObjectName("contactCaption");
+    contactCaption->setAlignment(Qt::AlignCenter);
+
+    auto *contactEmail = new QLabel(
+        QStringLiteral("<a href=\"mailto:%1\" style=\"color:%2;\">%1</a>")
+            .arg(contactAddress, dialog.palette().color(QPalette::Text).name()), &dialog);
+    contactEmail->setObjectName("contactEmail");
+    contactEmail->setTextFormat(Qt::RichText);
+    contactEmail->setTextInteractionFlags(Qt::TextBrowserInteraction | Qt::TextSelectableByKeyboard);
+    contactEmail->setAlignment(Qt::AlignCenter);
+    connect(contactEmail, &QLabel::linkActivated, &dialog, [&dialog](const QString &link) {
+        if (!QDesktopServices::openUrl(QUrl(link)))
+            QMessageBox::information(&dialog,
+                L("Contatto email", "Email contact"),
+                L("Impossibile aprire il programma di posta. Usa Copia email e incolla l'indirizzo nel tuo servizio di posta.",
+                  "Unable to open the email application. Use Copy email and paste the address into your email service."));
+    });
+
+    auto *copyContactEmail = new QPushButton(L("Copia email", "Copy email"), &dialog);
+    copyContactEmail->setObjectName("copyContactEmail");
+    connect(copyContactEmail, &QPushButton::clicked, &dialog, [contactAddress] {
+        QApplication::clipboard()->setText(contactAddress);
+    });
+
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
     buttons->button(QDialogButtonBox::Close)->setText(L("Chiudi", "Close"));
     connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
@@ -1664,6 +1691,10 @@ void MainWindow::showAbout() {
     layout->addWidget(description);
     layout->addSpacing(4);
     layout->addWidget(thanks);
+    layout->addSpacing(4);
+    layout->addWidget(contactCaption);
+    layout->addWidget(contactEmail);
+    layout->addWidget(copyContactEmail, 0, Qt::AlignCenter);
     layout->addSpacing(4);
     layout->addWidget(disclaimer);
     layout->addSpacing(4);

@@ -734,15 +734,33 @@ indica versione del programma, sistema operativo e passaggi per riprodurre il pr
 
 ## Downloads
 
-Prebuilt packages are available from the GitHub **Releases** section.
+Prebuilt packages are available from the official GitHub [Releases page](https://github.com/darkvector-dev/BTC-Purchase-Tracker/releases).
+
+Each release provides three ZIP archives and a separate `checksums.txt` file:
+
+| Platform | Download | Application package inside the ZIP |
+| --- | --- | --- |
+| Windows x64 | `BTC-Purchase-Tracker-1.5.0-Windows-x64.zip` | A portable ZIP containing the application |
+| Linux x86_64 | `BTC-Purchase-Tracker-1.5.0-x86_64.zip` | An AppImage |
+| macOS Apple Silicon | `BTC-Purchase-Tracker-1.5.0-macOS-arm64.zip` | A DMG disk image |
+
+Download the ZIP for your operating system and `checksums.txt` from the same
+release. Verify the downloaded ZIP before extracting it, as described under
+**SHA-256 verification** below. Each ZIP also contains a `.sha256` file for its
+included application package.
+
+Extract the downloaded ZIP into its own folder and keep the original download
+outside that folder. This also keeps the two Windows ZIP archives separate.
 
 ### Windows x64
 
-Download the Windows ZIP archive, extract it and run:
+Download `BTC-Purchase-Tracker-1.5.0-Windows-x64.zip` and extract it into its own
+folder. Then extract the portable ZIP contained inside it and run:
 
 `BTC-Purchase-Tracker.exe`
 
-The Windows release is portable and does not require a traditional installer.
+The executable is inside the inner ZIP, so Windows requires **two extraction
+steps**. The Windows release is portable and does not require a traditional installer.
 
 ### Windows SmartScreen warning
 
@@ -752,9 +770,10 @@ The archive does not bundle the Microsoft Visual C++ runtime. If the application
 
 ### Linux x86_64
 
-Download the Linux AppImage from the release assets. If it is supplied inside a ZIP, extract it first.
+Download `BTC-Purchase-Tracker-1.5.0-x86_64.zip` and extract it to obtain the
+AppImage and its `.sha256` file. Open a terminal in the extracted folder.
 
-If necessary, make it executable:
+If necessary, make the AppImage executable:
 
 ```bash
 chmod +x BTC-Purchase-Tracker-*.AppImage
@@ -773,8 +792,9 @@ No system-wide installation is required.
 The macOS workflow builds a native **arm64** app for **macOS 12 Monterey or later**.
 Intel Macs are not targeted.
 
-Download the `.dmg`, open it, and drag **BTC Purchase Tracker** into
-**Applications**. Eject the disk image and launch the app from Applications.
+Download `BTC-Purchase-Tracker-1.5.0-macOS-arm64.zip` and extract it to obtain
+the `.dmg` and its `.sha256` file. Open the DMG and drag **BTC Purchase Tracker**
+into **Applications**. Eject the disk image and launch the app from Applications.
 Qt and SQLite are included; no Homebrew, Qt installation or Rosetta is needed.
 Choose a writable folder for your database, such as a dedicated folder in Documents.
 
@@ -786,28 +806,93 @@ provided you trust the source of the download. See
 
 ## SHA-256 verification
 
-Download `checksums.txt` alongside the release archives. Its entries must refer to the exact files published on the GitHub Releases page: the complete Windows/Linux ZIP files and, when available, the macOS DMG. The Mac workflow also provides a separate `.dmg.sha256` file.
+`checksums.txt` covers the **three complete ZIP archives published on the Releases
+page**. Each ZIP also includes a **`.sha256` file for the application package
+extracted from that ZIP**.
 
-On Linux, place `checksums.txt` and the downloaded ZIP file or files in the same folder and run:
+These are two separate verification steps:
+
+1. **Before extraction:** use `checksums.txt` to verify the ZIP downloaded from
+   GitHub.
+2. **After extraction:** use the included `.sha256` file to verify the file named
+   inside it: the portable Windows ZIP, Linux AppImage or macOS DMG.
+
+The two checksum files refer to different files. In particular, the checksum
+inside the Windows release ZIP is for the inner portable ZIP, rather than the
+outer download or the extracted `.exe`.
+
+### 1. Verify the downloaded release ZIP
+
+Keep `checksums.txt` and the downloaded release ZIP in the same folder.
+Use the instructions for the operating system where you are checking the download.
+
+**Linux:**
 
 ```bash
 sha256sum -c checksums.txt --ignore-missing
 ```
 
-On Windows, calculate the hash of the downloaded ZIP in PowerShell using the corresponding command, then compare it with the value in `checksums.txt`:
+Each downloaded ZIP must report `OK`. Entries for platform ZIPs you did not
+download are skipped.
+
+**Windows / PowerShell:**
 
 ```powershell
-Get-FileHash .\BTC-Purchase-Tracker-1.5.0-Windows-x64.zip -Algorithm SHA256
-Get-FileHash .\BTC-Purchase-Tracker-1.5.0-x86_64.zip -Algorithm SHA256
+Get-Content .\checksums.txt
+Get-FileHash .\BTC-Purchase-Tracker-1.5.0-*.zip -Algorithm SHA256
 ```
 
-On macOS, put the DMG and its matching `.dmg.sha256` file in the same folder:
+Compare each calculated hash with the entry for the **same filename** in
+`checksums.txt`. Uppercase and lowercase hash letters are equivalent.
+
+**macOS:**
 
 ```bash
-shasum -a 256 -c BTC-Purchase-Tracker-1.5.0-macOS-arm64.dmg.sha256
+cat checksums.txt
+shasum -a 256 BTC-Purchase-Tracker-1.5.0-macOS-arm64.zip
 ```
 
-A matching checksum checks file integrity against that checksum; it is not a publisher signature.
+Compare the calculated hash with the entry for
+`BTC-Purchase-Tracker-1.5.0-macOS-arm64.zip` in `checksums.txt`.
+
+### 2. Verify the package inside the ZIP
+
+After extracting the release ZIP, open a terminal or PowerShell **in the
+extracted folder**, where the application package and its `.sha256` file are
+stored together. Keep the filenames unchanged.
+
+**Linux — verify the extracted AppImage:**
+
+```bash
+sha256sum -c ./*.sha256
+```
+
+**Windows / PowerShell — verify the inner portable ZIP before extracting it:**
+
+```powershell
+Get-Content .\*.sha256
+Get-FileHash .\*.zip -Algorithm SHA256
+```
+
+Compare each calculated hash with the value for the same filename in the included
+`.sha256` file. Run this check in the extracted folder, separate from the outer
+ZIP and `checksums.txt`. After the hash matches, extract the inner ZIP and run
+`BTC-Purchase-Tracker.exe`.
+
+**macOS — verify the extracted DMG:**
+
+```bash
+shasum -a 256 -c ./*.sha256
+```
+
+A matching checksum checks file integrity against that checksum; it is not a
+publisher signature.
+
+**Italiano:** `checksums.txt`, scaricato separatamente dalla pagina Releases,
+verifica i tre ZIP completi di Windows, Linux e macOS. Ogni ZIP contiene anche un
+file `.sha256` per verificare il pacchetto estratto: ZIP portabile per Windows,
+AppImage per Linux o DMG per macOS. Su Windows estrai prima lo ZIP scaricato,
+poi lo ZIP contenuto al suo interno, quindi esegui `BTC-Purchase-Tracker.exe`.
 
 ## Building from source
 

@@ -1,5 +1,6 @@
 #include "database.h"
 #include "attachments.h"
+#include "language.h"
 
 #include <QDir>
 #include <QFile>
@@ -13,12 +14,12 @@ namespace {
 bool validatePositiveValues(const Purchase &purchase, QString *error) {
     if (purchase.euroCents <= 0) {
         if (error)
-            *error = QStringLiteral("The purchase amount must be greater than zero.");
+            *error = AppLanguage::text("L’importo dell’acquisto deve essere maggiore di zero.", "The purchase amount must be greater than zero.");
         return false;
     }
     if (purchase.sats <= 0) {
         if (error)
-            *error = QStringLiteral("The satoshi amount must be greater than zero.");
+            *error = AppLanguage::text("La quantità di satoshi deve essere maggiore di zero.", "The satoshi amount must be greater than zero.");
         return false;
     }
     return true;
@@ -62,7 +63,7 @@ void Database::close() {
 bool Database::backupTo(const QString &destinationPath, QString *error) const {
     if (error) error->clear();
     if (!m_db.isOpen() || m_filePath.isEmpty()) {
-        if (error) *error = QStringLiteral("The database is not open.");
+        if (error) *error = AppLanguage::text("L’archivio non è aperto.", "The database is not open.");
         return false;
     }
 
@@ -81,13 +82,13 @@ bool Database::backupTo(const QString &destinationPath, QString *error) const {
     const bool sameAbsolutePath = sourceInfo.absoluteFilePath().compare(
         destinationInfo.absoluteFilePath(), pathCaseSensitivity) == 0;
     if (sameCanonicalFile || sameAbsolutePath) {
-        if (error) *error = QStringLiteral("The backup destination is the active database.");
+        if (error) *error = AppLanguage::text("La destinazione del backup coincide con l’archivio attivo.", "The backup destination is the active database.");
         return false;
     }
 
     QDir destinationDir = destinationInfo.absoluteDir();
     if (!destinationDir.exists()) {
-        if (error) *error = QStringLiteral("The backup destination folder does not exist.");
+        if (error) *error = AppLanguage::text("La cartella di destinazione del backup non esiste.", "The backup destination folder does not exist.");
         return false;
     }
 
@@ -101,7 +102,7 @@ bool Database::backupTo(const QString &destinationPath, QString *error) const {
     // close() keeps QTemporaryFile's native handle open. Remove through the
     // owning object so Qt releases that handle before deleting on Windows.
     if (!temporaryBackup.remove()) {
-        if (error) *error = QStringLiteral("Unable to prepare the temporary backup file.");
+        if (error) *error = AppLanguage::text("Impossibile preparare il file temporaneo del backup.", "Unable to prepare the temporary backup file.");
         return false;
     }
     temporaryBackup.setAutoRemove(false);
@@ -129,13 +130,13 @@ bool Database::backupTo(const QString &destinationPath, QString *error) const {
         // As above, release the holder's native handle before reusing its path.
         if (!previousHolder.remove()) {
             QFile::remove(temporaryPath);
-            if (error) *error = QStringLiteral("Unable to preserve the existing backup.");
+            if (error) *error = AppLanguage::text("Impossibile conservare il backup esistente.", "Unable to preserve the existing backup.");
             return false;
         }
         previousHolder.setAutoRemove(false);
         if (!QFile::rename(destinationAbsolute, previousPath)) {
             QFile::remove(temporaryPath);
-            if (error) *error = QStringLiteral("Unable to preserve the existing backup.");
+            if (error) *error = AppLanguage::text("Impossibile conservare il backup esistente.", "Unable to preserve the existing backup.");
             return false;
         }
     }
@@ -146,8 +147,8 @@ bool Database::backupTo(const QString &destinationPath, QString *error) const {
         QFile::remove(temporaryPath);
         if (error) {
             *error = restored
-                ? QStringLiteral("Unable to replace the backup destination.")
-                : QStringLiteral("Unable to replace the backup destination or restore the previous backup.");
+                ? AppLanguage::text("Impossibile sostituire il file di backup.", "Unable to replace the backup destination.")
+                : AppLanguage::text("Impossibile sostituire il file di backup o recuperare quello precedente.", "Unable to replace the backup destination or restore the previous backup.");
         }
         return false;
     }
@@ -211,7 +212,7 @@ bool Database::loadCurrency(QString *error) {
         m_currency = AppCurrency::Currency::UsDollar;
     } else {
         if (error) {
-            *error = QStringLiteral("Unsupported database currency: %1").arg(value);
+            *error = AppLanguage::text("Valuta dell’archivio non supportata: %1", "Unsupported database currency: %1").arg(value);
         }
         return false;
     }
@@ -227,7 +228,7 @@ bool Database::setCurrency(AppCurrency::Currency currency, QString *error) {
         if (m_currency == currency)
             return true;
         if (error)
-            *error = QStringLiteral("Database currency is already configured as %1.")
+            *error = AppLanguage::text("La valuta dell’archivio è già impostata su %1.", "Database currency is already configured as %1.")
                          .arg(AppCurrency::code(m_currency));
         return false;
     }

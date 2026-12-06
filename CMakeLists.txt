@@ -1,8 +1,11 @@
 cmake_minimum_required(VERSION 3.20)
-project(BTCPurchaseTracker VERSION 1.4.0 LANGUAGES CXX)
+project(BTCPurchaseTracker VERSION 1.5.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(MSVC)
+    add_compile_options(/utf-8)
+endif()
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
@@ -18,6 +21,8 @@ add_executable(btc-purchase-tracker
     src/diagnosticlog.h
     src/mainwindow.cpp
     src/mainwindow.h
+    src/startupdialog.cpp
+    src/startupdialog.h
     src/language.h
     src/currency.h
     src/purchasedialog.cpp
@@ -88,6 +93,19 @@ if(BUILD_TESTING)
     set_tests_properties(btc-purchase-dialog-tests PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
         TIMEOUT 20
+    )
+
+    # Exercise the actual first-run flow and chart/table connection with the
+    # same sources and embedded icon as the application.
+    get_target_property(ui_sources btc-purchase-tracker SOURCES)
+    list(REMOVE_ITEM ui_sources src/main.cpp)
+    add_executable(btc-purchase-ui-tests tests/ui_tests.cpp ${ui_sources})
+    target_include_directories(btc-purchase-ui-tests PRIVATE src)
+    target_link_libraries(btc-purchase-ui-tests PRIVATE Qt6::Widgets Qt6::Sql)
+    add_test(NAME btc-purchase-ui-tests COMMAND btc-purchase-ui-tests)
+    set_tests_properties(btc-purchase-ui-tests PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+        TIMEOUT 90
     )
 endif()
 

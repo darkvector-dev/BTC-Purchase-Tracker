@@ -5,10 +5,36 @@ purchase prices, and keeping order notes and screenshots alongside your history.
 
 It is designed to work without accounts, cloud services or wallet connections: your purchase history is stored in a local SQLite database under your control.
 
-**Version:** 1.4.0<br>
+**Version:** 1.5.0<br>
 **Platforms:** Windows x64 · Linux x86_64 · macOS Apple Silicon (M1 and later)<br>
 **Interface languages:** Italian · English  
 **Currencies:** EUR · USD
+
+## Changes in 1.5.0 / Novità della 1.5.0
+
+**English**
+
+- A redesigned welcome screen with the original app icon, GitHub link and developer contact.
+- Three clear choices: **Start a new archive**, **Open an existing archive**, and **Restore a backup**.
+- New archives have an explicit EUR/USD choice and a proposed local app-data folder, with **Change folder…** available. Existing archives and restored backups supply their own currency.
+- First launch uses Italian on Italian-language systems and English otherwise. A saved manual choice takes priority. The welcome screen's language selector updates its text immediately; app-controlled prompts use one language at a time.
+- Click a purchase point in the price chart to select and reveal its row in the table. Sorting and filters are respected; overlapping points offer a choice of purchases.
+- The **Archive** menu includes new/open/archive-location and full-backup commands. Empty archives explain how to add the first purchase.
+- Remembered archives open directly. Missing archives return to welcome with guidance; cancelled or failed setup choices can be retried.
+- Opening an existing file validates that it is a tracker archive before opening it. Unrelated or invalid files are rejected.
+- Database fields, integer precision, purchase-price calculation, CSV format and full-backup format are unchanged from 1.4.0.
+
+**Italiano**
+
+- Schermata di benvenuto rinnovata con l’icona originale, il link GitHub e il contatto dello sviluppatore.
+- Tre scelte distinte: **Inizia un nuovo archivio**, **Apri un archivio esistente** e **Ripristina un backup**.
+- Per un nuovo archivio scegli esplicitamente EUR/USD e accetti la cartella dati locale proposta oppure usi **Cambia cartella…**. Archivi esistenti e backup ripristinati mantengono la propria valuta.
+- Al primo avvio viene usato l’italiano sui sistemi in italiano e l’inglese negli altri casi. La scelta manuale salvata ha la precedenza. Il selettore nel benvenuto aggiorna subito i testi; le finestre controllate dall’app usano una sola lingua alla volta.
+- Cliccando un punto nel grafico viene selezionata e mostrata la riga dell’acquisto, anche con ordinamento e filtri attivi. Per punti sovrapposti compare un menu di scelta.
+- Il menu **Archivio** comprende creazione, apertura, percorso, spostamento e backup completo. Un archivio vuoto spiega come inserire il primo acquisto.
+- L’ultimo archivio viene aperto direttamente. Se manca compare il benvenuto con una spiegazione; annullamenti ed errori nella configurazione permettono di riprovare.
+- L’apertura verifica che il file scelto sia un archivio del tracker prima di aprirlo. File non validi o di altri programmi vengono rifiutati.
+- Campi del database, precisione intera, calcolo del prezzo/BTC, formato CSV e formato dei backup completi restano quelli della 1.4.0.
 
 ## Changes in 1.4.0 / Novità della 1.4.0
 
@@ -16,7 +42,7 @@ It is designed to work without accounts, cloud services or wallet connections: y
 
 - Optional multiline **Notes**, searchable globally or through the dedicated Notes filter.
 - One optional screenshot per purchase, copied into the managed **Allegati** folder and opened from the table.
-- **Full backup** ZIPs containing a consistent SQLite snapshot and all referenced screenshots, with a dedicated **Database → Restore backup…** command.
+- **Full backup** ZIPs containing a consistent SQLite snapshot and all referenced screenshots, with a dedicated **Archive → Restore backup…** command.
 - Automatic upgrade of existing databases, with a pre-upgrade SQLite copy for databases that contain purchases.
 - CSV import/export and the automatic CSV copy include notes and screenshot references. Old CSVs remain importable.
 - Restore a full ZIP backup directly during first setup or after resetting the app.
@@ -27,7 +53,7 @@ It is designed to work without accounts, cloud services or wallet connections: y
 
 - Campo facoltativo **Note** su più righe, incluso nella ricerca globale e nel filtro dedicato.
 - Uno screenshot facoltativo per acquisto, copiato nella cartella gestita **Allegati** e apribile dalla tabella.
-- **Backup completo** in ZIP con una copia coerente del database SQLite e tutti gli screenshot associati, con il comando **Database → Ripristina backup…**.
+- **Backup completo** in ZIP con una copia coerente del database SQLite e tutti gli screenshot associati, con il comando **Archivio → Ripristina backup…**.
 - Aggiornamento automatico dei vecchi database, preceduto da una copia SQLite per gli archivi che contengono acquisti.
 - Importazione/esportazione CSV e copia CSV automatica comprendono note e riferimenti agli screenshot. I vecchi CSV restano importabili.
 - Ripristino di un backup ZIP direttamente durante la prima configurazione o dopo il reset.
@@ -51,7 +77,7 @@ e i file CSV esistenti restano compatibili.
 
 ## Changes in 1.2.0
 
-- Added Settings → Theme → Light / Dark (Settings → Theme → Light / Dark).
+- Added Settings → Theme → Light / Dark.
 - Theme changes immediately and is remembered across launches; Light is the default.
 - Consistent Fusion controls and Bitcoin-orange accents, with adapted charts.
 - Native file dialogs follow the operating system appearance. PDF exports remain print-friendly.
@@ -78,6 +104,7 @@ e i file CSV esistenti restano compatibili.
 - View the purchase-price trend on a chronological chart
 - Compare the effective price per BTC for each purchase in the sortable **Price/BTC** column
 - Hover over the chart to see purchase dates, amounts spent and prices per BTC
+- Click a chart point to select and reveal its purchase in the table, with a choice for overlapping points
 - Inspect all purchases on the same date and their daily spending total
 - View monthly spending on a vertical bar chart
 - Sort purchase data directly from the table
@@ -90,7 +117,8 @@ e i file CSV esistenti restano compatibili.
 - Create full ZIP backups containing the SQLite database and referenced screenshots
 - Restore full ZIP backups or previous SQLite backups into a new folder
 - Automatically maintain a CSV safety copy next to the database
-- Choose where the database is stored on first launch
+- Use the guided welcome screen to create, open or restore an archive
+- Accept the proposed local app-data folder or choose where a new archive is stored
 - Copy the active database and referenced screenshots to another folder while retaining the previous folder as a safety copy
 - Switch the interface between Italian and English
 - Export a diagnostic log for troubleshooting
@@ -109,10 +137,56 @@ The application stores its data locally in:
 
 `btc-purchase-tracker.sqlite`
 
-On first launch, choose **Open or create database** to select the database folder,
-or **Restore ZIP backup** to recover a complete backup directly. An existing
-database in the selected folder is opened with its stored currency. A newly created
-database prompts for EUR or USD. A restored ZIP loads its stored currency automatically.
+## First launch and archive management
+
+The welcome screen has a language selector, the original app icon, a link to
+[GitHub](https://github.com/darkvector-dev/BTC-Purchase-Tracker), and the developer
+contact **darkvector.shimmy735@passfwd.com**.
+
+Choose one of three paths:
+
+1. **Start a new archive** — choose **EUR** or **USD** explicitly, then confirm the
+   proposed folder or use **Change folder…**. **Create archive** stays disabled
+   until a currency is selected. The proposed location is an **Archive** subfolder
+   of the operating system's per-user application-data directory. If that path
+   exists, a numbered alternative such as **Archive-2** is proposed. The full path
+   is visible before creation. A folder already containing the standard database
+   file is rejected for creation; open that archive instead. No existing archive
+   is overwritten.
+2. **Open an existing archive** — select the tracker's **.sqlite** or **.db** file,
+   including a renamed file. The app reads its currency and finds managed images
+   in **Allegati** beside that file. Keep the file and Allegati together. Opening
+   a file validates its SQLite signature and expected purchase columns first;
+   unrelated or invalid files are rejected. Older tracker archives still receive
+   the existing notes/screenshot migration when required.
+3. **Restore a backup** — select a full **.zip** backup and a destination parent
+   folder. A new **BTC-restored-…** folder is created and opened with the backup's
+   saved currency. This path does not require creating an empty database first.
+
+Only new archives ask for currency. Cancelling an Open/Restore file or folder
+chooser, or a failed restore, returns to welcome. Cancelling Change folder keeps
+the new-archive form and its current folder. **Back** returns from the new-archive form
+without creating files. Closing welcome cancels setup; when called from the running
+app, cancelling leaves the active archive in use.
+
+The first launch follows the operating-system language: Italian for Italian,
+English for every other language. A saved manual Italian/English choice takes
+priority. The welcome selector changes its text immediately and remembers the
+choice. Settings → Language remains available in the main window. Standard
+app-controlled confirmation buttons follow this choice; native operating-system
+file dialogs can use the system's own labels and appearance. Existing EUR/USD
+number-format conventions are retained independently of the interface language.
+
+Subsequent launches open the exact last archive directly, without displaying the
+welcome screen. Older folder-only settings remain supported. If the remembered
+file is missing, welcome explains how to locate it again or restore a backup;
+an empty replacement is not created silently.
+
+The **Archive** menu offers **New archive…**, **Open archive…**, **Create full
+backup…**, **Restore backup…**, **Show archive path**, and **Change folder…**.
+Creating or opening another archive leaves the previous archive's files in place.
+Search and year filters reset when switching archives. An empty archive shows
+how to add the first purchase; an empty search result has a separate message.
 
 ## EUR and USD databases
 
@@ -260,16 +334,10 @@ while retaining the Allegati folder, manual backups and exported documents.
 
 ### Full backup and restore
 
-During **First setup**, including the first launch after an application reset,
-choose **Restore ZIP backup** to recover your database and screenshots without
-creating an empty database first. Select the ZIP, then choose the parent folder
-for the newly restored directory. The currency comes from the restored database.
-Cancelling the file/folder selection or encountering a restore error returns you
-to the first-setup choices.
-
-**Open or create database** follows the folder-selection flow. Existing databases
-load automatically; a new database prompts for its permanent currency.
-
+On the welcome screen, including after an application reset, choose **Restore a
+backup** to recover a full ZIP directly. Select the ZIP, then a parent folder for
+the restored directory. Cancelling either chooser or encountering a restore error
+returns to welcome. The backup supplies its own currency.
 
 **Full backup** creates an ordinary, unencrypted ZIP containing:
 
@@ -280,7 +348,7 @@ The backup is written to a temporary file and replaces the destination only afte
 it has been completed successfully. Missing or modified referenced screenshots
 cause the backup to fail, preserving any previous ZIP at that destination.
 
-Choose **Database → Restore backup…**, select the ZIP and choose a destination
+Choose **Archive → Restore backup…**, select the ZIP and choose a destination
 parent folder. The app validates the archive, extracts it into a new uniquely named
 **BTC-restored-…** folder, verifies the screenshot contents, then opens that restored
 database. The previously active database folder is retained.
@@ -328,16 +396,42 @@ or screenshots. The diagnostic log excludes note text and screenshot contents.
 
 ## Note, screenshot e backup — guida italiana
 
-Alla **Prima configurazione**, anche dopo il reset dell’app, puoi scegliere
-**Apri o crea database** oppure **Ripristina backup ZIP**. La prima opzione
-permette di selezionare una cartella e apre automaticamente un database esistente,
-oppure chiede EUR/USD per crearne uno nuovo.
+Al primo avvio compare il benvenuto con l’icona originale, il link GitHub, il
+contatto e il selettore lingua. Viene usato l’italiano sui sistemi in italiano e
+l’inglese negli altri casi; la scelta manuale salvata ha sempre la precedenza.
+I testi dell’app compaiono nella sola lingua scelta. I selettori nativi di file e
+cartelle possono mantenere etichette e aspetto del sistema operativo.
 
-Con **Ripristina backup ZIP** scegli direttamente lo ZIP e la cartella principale
-di destinazione. Il programma recupera database e screenshot in una nuova cartella
-e carica la valuta salvata. Se annulli la selezione del file o della destinazione,
-oppure il ripristino fallisce, torni alle scelte della prima configurazione.
+- **Inizia un nuovo archivio** apre la scelta esplicita EUR/USD e propone una
+  sottocartella **Archive** nella cartella dati utente dell’app. Il percorso è
+  visibile e modificabile con **Cambia cartella…**. Se esiste già, viene proposto
+  un nome numerato. La valuta sarà permanente; **Crea archivio** rimane disabilitato
+  finché non la selezioni. Un archivio esistente non viene sovrascritto.
+- **Apri un archivio esistente** permette di selezionare il file **.sqlite** o
+  **.db**, anche rinominato. La valuta viene letta automaticamente. Conserva la
+  cartella **Allegati** accanto al file per mantenere disponibili gli screenshot.
+- **Ripristina un backup** permette di scegliere direttamente lo ZIP e la
+  cartella principale di destinazione. Database e screenshot vengono recuperati
+  in una nuova cartella **BTC-restored-…**, con la valuta salvata nel backup.
 
+Se annulli un selettore durante apertura/ripristino o il ripristino fallisce,
+torni al benvenuto. Annullando **Cambia cartella…** resti nel modulo di creazione
+con il percorso già proposto. **Indietro**
+lascia la creazione senza salvare. Agli avvii successivi viene aperto direttamente
+l’ultimo archivio; se manca compare una spiegazione, senza creare un archivio vuoto
+al suo posto. Le precedenti impostazioni basate sulla cartella restano supportate.
+
+Il menu **Archivio** permette di creare o aprire altri archivi, creare un backup
+completo, ripristinarlo, mostrare il percorso e cambiare cartella. Passando a un
+altro archivio si azzerano ricerca e filtro anno; l’archivio precedente resta sul
+disco. Un messaggio nell’archivio vuoto indica come aggiungere il primo acquisto.
+
+Nel grafico puoi cliccare un punto per selezionare l’acquisto corrispondente nella
+tabella, che scorre per mostrarlo. Il collegamento usa l’ID interno e rispetta
+ordinamento, ricerca e filtro anno. Se più punti si sovrappongono compare un menu
+con data, exchange, importo, sats e identificativo per scegliere l’acquisto.
+Cliccare un’area vuota o con il pulsante destro non cambia la selezione. Passare
+il mouse mantiene le informazioni su data, prezzo e totale giornaliero.
 
 In **Nuovo acquisto** o **Modifica acquisto**, il campo facoltativo **Note**
 accetta più righe. In tabella compare un’anteprima; passando il mouse si legge il
@@ -359,7 +453,7 @@ restano nella cartella Allegati.
 **Backup completo** crea uno ZIP con una copia coerente del database e tutti
 gli screenshot associati agli acquisti. Se un’immagine associata manca o è
 stata modificata, il backup fallisce e l’eventuale ZIP precedente viene conservato.
-Per recuperarlo usa **Database → Ripristina backup…**. Scegli il file e la cartella
+Per recuperarlo usa **Archivio → Ripristina backup…**. Scegli il file e la cartella
 principale di destinazione. Il programma controlla il contenuto, crea una nuova
 cartella **BTC-restored-…** e apre il database recuperato. La cartella del database
 precedente viene conservata.
@@ -485,14 +579,14 @@ sha256sum -c checksums.txt --ignore-missing
 On Windows, calculate the hash of the downloaded ZIP in PowerShell using the corresponding command, then compare it with the value in `checksums.txt`:
 
 ```powershell
-Get-FileHash .\BTC-Purchase-Tracker-1.4.0-Windows-x64.zip -Algorithm SHA256
-Get-FileHash .\BTC-Purchase-Tracker-1.4.0-x86_64.zip -Algorithm SHA256
+Get-FileHash .\BTC-Purchase-Tracker-1.5.0-Windows-x64.zip -Algorithm SHA256
+Get-FileHash .\BTC-Purchase-Tracker-1.5.0-x86_64.zip -Algorithm SHA256
 ```
 
 On macOS, put the DMG and its matching `.dmg.sha256` file in the same folder:
 
 ```bash
-shasum -a 256 -c BTC-Purchase-Tracker-1.4.0-macOS-arm64.dmg.sha256
+shasum -a 256 -c BTC-Purchase-Tracker-1.5.0-macOS-arm64.dmg.sha256
 ```
 
 A matching checksum checks file integrity against that checksum; it is not a publisher signature.
@@ -539,7 +633,7 @@ The repository includes a GitHub Actions workflow for generating a portable Wind
 Run **Actions → Build macOS Apple Silicon → Run workflow** on GitHub.
 The workflow is `.github/workflows/macos.yml`; it also runs on `v*` tags.
 It uses the native Apple Silicon `macos-15` runner, Qt 6.8.3, and runs the tests
-before packaging. Download the `BTC-Purchase-Tracker-1.4.0-macOS-arm64`
+before packaging. Download the `BTC-Purchase-Tracker-1.5.0-macOS-arm64`
 artifact and extract the DMG and its checksum from the artifact ZIP.
 The dependency-source artifact is for maintainers.
 

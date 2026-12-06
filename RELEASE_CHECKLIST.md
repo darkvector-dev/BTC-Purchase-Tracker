@@ -1,5 +1,22 @@
-# Release 1.4.0
+# Release 1.5.0
 
+- Test first launch with no settings on Italian and non-Italian systems; then
+  verify that a saved manual preference overrides system language.
+- Verify welcome in IT/EN and light/dark, including the original icon, GitHub
+  link, email, keyboard navigation and a small display/high display scaling.
+- Create both EUR and USD archives; no currency is preselected. Check the
+  proposed application-data folder, custom folder, Back, cancel and refusal to
+  overwrite an existing archive.
+- Open a renamed tracker SQLite file and relaunch. Check legacy folder-only
+  settings and missing remembered files. Unrelated or invalid SQLite files must
+  be rejected without being changed.
+- Restore EUR/USD ZIPs from welcome, cancel each chooser, and retry after a
+  corrupt ZIP. Existing/restored archives must not ask for currency.
+- Check the Archive menu's new/open/full-backup commands and cancel each without
+  losing the active archive. A new archive displays the first-purchase hint.
+- Click points after sorting the table and combining search/year filters;
+  confirm the correct row is selected and scrolled into view. Test a single
+  point, an empty chart, right clicks and overlapping points with the choice menu.
 - Run all three workflows from the same reviewed commit or tag. Their test steps must pass.
 - Confirm that old databases receive a pre-upgrade SQLite copy and retain all purchases after the notes/screenshot migration.
 - Test every search mode in Italian and English, both alone and combined with the year filter.
@@ -23,12 +40,12 @@
 - Confirm a failed full backup preserves the previous ZIP.
 - Confirm all SHA-256 files against their corresponding download.
 - Create a draft GitHub Release and attach only these normal user downloads:
-  - `BTC-Purchase-Tracker-1.4.0-Windows-x64.zip`
-  - `BTC-Purchase-Tracker-1.4.0-Windows-x64.zip.sha256`
-  - `BTC-Purchase-Tracker-1.4.0-x86_64.AppImage`
-  - `BTC-Purchase-Tracker-1.4.0-x86_64.AppImage.sha256`
-  - `BTC-Purchase-Tracker-1.4.0-macOS-arm64.dmg`
-  - `BTC-Purchase-Tracker-1.4.0-macOS-arm64.dmg.sha256`
+  - `BTC-Purchase-Tracker-1.5.0-Windows-x64.zip`
+  - `BTC-Purchase-Tracker-1.5.0-Windows-x64.zip.sha256`
+  - `BTC-Purchase-Tracker-1.5.0-x86_64.AppImage`
+  - `BTC-Purchase-Tracker-1.5.0-x86_64.AppImage.sha256`
+  - `BTC-Purchase-Tracker-1.5.0-macOS-arm64.dmg`
+  - `BTC-Purchase-Tracker-1.5.0-macOS-arm64.dmg.sha256`
 - Preserve the Windows and macOS Qt Base and Qt SVG source archives emitted by Actions;
   publish them separately with the release or provide their exact source links.
 - Confirm that the Windows `BUILD-INFO.txt` lists Qt Base and Qt SVG and that the

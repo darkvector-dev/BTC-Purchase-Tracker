@@ -11,10 +11,11 @@ int main(int argc, char *argv[]) {
     QApplication app(argc, argv);
     QApplication::setOrganizationName("BTCPurchaseTracker");
     QApplication::setApplicationName("BTCPurchaseTracker");
-    QApplication::setApplicationVersion("1.4.0");
+    QApplication::setApplicationVersion("1.5.0");
 
     AppTheme::initialize();
     AppLanguage::load();
+    AppLanguage::installQtTranslations();
     DiagnosticLog::initialize();
     DiagnosticLog::info(AppLanguage::isEnglish()
         ? QStringLiteral("Interface language loaded: EN")
@@ -30,6 +31,7 @@ int main(int argc, char *argv[]) {
     app.setWindowIcon(QIcon(":/icons/btc_purchase_tracker_icon.png"));
 
     MainWindow w;
+    if (!w.isReady()) return 0;
     w.show();
     return app.exec();
 }

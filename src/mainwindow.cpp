@@ -10,6 +10,7 @@
 #include "monthlystats.h"
 #include "purchasedialog.h"
 #include "searchfilter.h"
+#include "startupdialog.h"
 
 #include <QAction>
 #include <QActionGroup>
@@ -50,6 +51,9 @@
 #include <QScrollArea>
 #include <QSet>
 #include <QSignalBlocker>
+#include <QSqlQuery>
+#include <QUuid>
+#include <QLineF>
 #include <QStatusBar>
 #include <QSettings>
 #include <QStandardPaths>
@@ -65,6 +69,8 @@
 
 #include <algorithm>
 #include <limits>
+#include <functional>
+#include <cmath>
 
 
 namespace {
@@ -81,6 +87,9 @@ struct PurchaseChartPoint {
     QDate date;
     double price{};
     qint64 amountCents{};
+    qint64 purchaseId{-1};
+    QString site;
+    qint64 sats{};
 };
 
 class PurchasePriceChart : public QWidget {
@@ -94,6 +103,8 @@ public:
     }
 
     void setData(QVector<PurchaseChartPoint> points, double averagePrice) {
+        m_hitPoints.clear();
+        unsetCursor();
         std::stable_sort(points.begin(), points.end(),
                          [](const auto &a, const auto &b) {
                              return a.date < b.date;
@@ -108,9 +119,12 @@ public:
         update();
     }
 
+    std::function<void(qint64)> purchaseClicked;
+
 protected:
     void paintEvent(QPaintEvent *event) override {
         Q_UNUSED(event);
+        m_hitPoints.clear();
 
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing, true);
@@ -243,6 +257,7 @@ protected:
         for (int i = 0; i < m_points.size(); ++i) {
             const QPointF point(xForIndex(i), yForPrice(m_points[i].price));
             painter.drawEllipse(point, 4.0, 4.0);
+            m_hitPoints.append(point);
         }
 
         // La curva può attraversare la linea media: il testo viene quindi
@@ -432,17 +447,60 @@ protected:
             && m_hoverX >= plot.left()
             && m_hoverX <= plot.right();
 
+        setCursor(nearestPoint(event->position()) >= 0 ? Qt::PointingHandCursor : Qt::ArrowCursor);
         update();
         QWidget::mouseMoveEvent(event);
     }
 
+    void mousePressEvent(QMouseEvent *event) override {
+        if (event->button() != Qt::LeftButton || !purchaseClicked) {
+            QWidget::mousePressEvent(event);
+            return;
+        }
+        const int nearest = nearestPoint(event->position());
+        if (nearest < 0) return;
+        QVector<int> candidates;
+        for (int i = 0; i < m_hitPoints.size(); ++i) {
+            if (QLineF(m_hitPoints[i], m_hitPoints[nearest]).length() <= 2.0)
+                candidates.append(i);
+        }
+        if (candidates.size() == 1) {
+            purchaseClicked(m_points[nearest].purchaseId);
+        } else {
+            QMenu menu(this);
+            menu.setObjectName("overlappingPurchases");
+            for (int index : candidates) {
+                const auto &p = m_points[index];
+                auto *action = menu.addAction(QStringLiteral("%1 · %2 · %3 · %4 sats · #%5")
+                    .arg(p.date.toString("dd/MM/yyyy"), p.site,
+                         AppCurrency::formatMoney(p.amountCents, m_currency),
+                         QString::number(p.sats), QString::number(p.purchaseId)));
+                action->setData(p.purchaseId);
+            }
+            if (auto *action = menu.exec(event->globalPosition().toPoint()))
+                purchaseClicked(action->data().toLongLong());
+        }
+        event->accept();
+    }
+
     void leaveEvent(QEvent *event) override {
+        unsetCursor();
         m_hoverActive = false;
         update();
         QWidget::leaveEvent(event);
     }
 
 private:
+    int nearestPoint(const QPointF &position) const {
+        int index = -1;
+        double distance = 12.0;
+        for (int i = 0; i < m_hitPoints.size(); ++i) {
+            const double current = QLineF(m_hitPoints[i], position).length();
+            if (current <= distance) { distance = current; index = i; }
+        }
+        return index;
+    }
+    QVector<QPointF> m_hitPoints;
     QVector<PurchaseChartPoint> m_points;
     double m_averagePrice{};
     AppCurrency::Currency m_currency{AppCurrency::Currency::Euro};
@@ -593,6 +651,7 @@ namespace {
 constexpr auto kOrg = "BTCPurchaseTracker";
 constexpr auto kApp = "BTCPurchaseTracker";
 constexpr auto kDbKey = "databaseFolder";
+constexpr auto kDbFileKey = "databaseFile";
 constexpr auto kWindowGeometryKey = "ui/windowGeometry";
 constexpr auto kTableHeaderStateKey = "ui/tableHeaderStateV3";
 constexpr auto kDbName = "btc-purchase-tracker.sqlite";
@@ -723,11 +782,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     buildUi();
     restoreUiState();
 
-    if (!initializeDatabase()) {
-        QMetaObject::invokeMethod(qApp, &QApplication::quit, Qt::QueuedConnection);
-        return;
-    }
-
+    if (!initializeDatabase()) return;
+    m_ready = true;
     refresh();
 }
 
@@ -773,138 +829,108 @@ QString MainWindow::chooseDatabaseFolder(const QString &title, const QString &in
     return QFileDialog::getExistingDirectory(this, title, start, QFileDialog::ShowDirsOnly);
 }
 
-bool MainWindow::chooseInitialCurrency(AppCurrency::Currency *currency) {
-    if (!currency) return false;
+bool MainWindow::initializeDatabase() {
+    QSettings settings(kOrg, kApp);
+    QString path = settings.value(kDbFileKey).toString();
+    const QString folder = settings.value(kDbKey).toString();
+    if (path.isEmpty() && !folder.isEmpty()) path = QDir(folder).filePath(kDbName);
+    if (!path.isEmpty() && QFileInfo::exists(path) && openDatabaseFile(path)) return true;
+    return runStartup(!path.isEmpty());
+}
 
-    // La valuta viene scelta prima che l'utente abbia potuto impostare la lingua
-    // dell'interfaccia. Per questo il primo avvio è sempre bilingue IT/EN.
-    QMessageBox box(this);
-    box.setIcon(QMessageBox::Question);
-    box.setWindowTitle(QStringLiteral("Valuta del database / Database currency"));
-    box.setText(QStringLiteral(
-        "Scegli la valuta da usare per questo database.\n"
-        "Choose the currency to use for this database."
-    ));
-    box.setInformativeText(QStringLiteral(
-        "La scelta sarà permanente per questo database e non potrà essere modificata in seguito. "
-        "Non verrà effettuata alcuna conversione tra euro e dollari.\n\n"
-        "This choice is permanent for this database and cannot be changed later. "
-        "No conversion between euros and US dollars will be performed."
-    ));
-
-    auto *euroButton = box.addButton(QString::fromUtf8("Euro (€)"), QMessageBox::AcceptRole);
-    auto *usdButton = box.addButton(
-        QStringLiteral("Dollaro USA ($) / US Dollar ($)"),
-        QMessageBox::AcceptRole
-    );
-    auto *cancelButton = box.addButton(QStringLiteral("Annulla / Cancel"), QMessageBox::RejectRole);
-
-    // La scelta è permanente: Enter/Esc non devono selezionare per errore
-    // una valuta. Il default sicuro è annullare.
-    box.setDefaultButton(cancelButton);
-    box.setEscapeButton(cancelButton);
-
-    box.exec();
-
-    if (box.clickedButton() == euroButton) {
-        *currency = AppCurrency::Currency::Euro;
-        return true;
-    }
-    if (box.clickedButton() == usdButton) {
-        *currency = AppCurrency::Currency::UsDollar;
-        return true;
+bool MainWindow::runStartup(bool missingArchive, bool createPage) {
+    StartupDialog setup(this, missingArchive);
+    connect(&setup, &StartupDialog::languageChanged, this, [this] {
+        applyLanguage();
+        if (!m_db.filePath().isEmpty()) refresh();
+    });
+    if (createPage) setup.showCreatePage();
+    while (setup.exec() == QDialog::Accepted) {
+        switch (setup.choice()) {
+        case StartupDialog::Choice::Create:
+            if (openDatabaseFile(QDir(setup.folder()).filePath(kDbName), true, setup.currency())) return true;
+            break;
+        case StartupDialog::Choice::Open:
+            if (chooseExistingArchive()) return true;
+            break;
+        case StartupDialog::Choice::Restore:
+            if (restoreBackupAndOpen(true)) return true;
+            break;
+        }
     }
     return false;
 }
 
-bool MainWindow::initializeDatabase() {
-    QSettings settings(kOrg, kApp);
-    QString folder = settings.value(kDbKey).toString();
+bool MainWindow::chooseExistingArchive() {
+    const QString source = QFileDialog::getOpenFileName(this,
+        L("Apri un archivio esistente", "Open an existing archive"), QString(),
+        L("Archivi BTC Purchase Tracker (*.sqlite *.db)", "BTC Purchase Tracker archives (*.sqlite *.db)"));
+    return !source.isEmpty() && openDatabaseFile(source);
+}
 
-    // Se QSettings ricorda ancora una cartella valida ma il database non esiste
-    // più, consideriamo l'avvio come una nuova configurazione. Questo evita che
-    // uno stato persistente di Windows/Linux sopravvissuto alla cancellazione
-    // dell'app venga scambiato per una configurazione ancora attiva.
-    if (!folder.isEmpty() && QDir(folder).exists()) {
-        const QString rememberedDatabase = QDir(folder).filePath(kDbName);
-        if (!QFile::exists(rememberedDatabase)) {
-            DiagnosticLog::info(QStringLiteral("Remembered database is missing; starting first setup"));
-            settings.remove(kDbKey);
-            settings.sync();
-            folder.clear();
-        }
-    }
+void MainWindow::newArchive() {
+    if (runStartup(false, true)) refresh();
+}
 
-    while (folder.isEmpty() || !QDir(folder).exists()) {
-        DiagnosticLog::info(QStringLiteral("First setup started"));
-        // La prima configurazione precede la scelta della lingua dell'interfaccia.
-        QMessageBox setup(this);
-        setup.setObjectName("firstSetupChoice");
-        setup.setIcon(QMessageBox::Question);
-        setup.setWindowTitle(QStringLiteral("Prima configurazione / First setup"));
-        setup.setText(QStringLiteral(
-            "Apri o crea un database, oppure ripristina un backup ZIP.\n"
-            "Open or create a database, or restore a ZIP backup."
-        ));
-        setup.setInformativeText(QStringLiteral(
-            "Scegliendo una cartella con un database esistente, i dati e la valuta verranno riconosciuti automaticamente.\n"
-            "Con il ripristino ZIP verrà creata una nuova cartella con il database e gli screenshot.\n\n"
-            "Selecting a folder with an existing database automatically loads its data and currency.\n"
-            "Restoring a ZIP creates a new folder with the database and screenshots."
-        ));
-        auto *openButton = setup.addButton(
-            QStringLiteral("Apri o crea database / Open or create database"), QMessageBox::AcceptRole);
-        openButton->setObjectName("openOrCreateDatabase");
-        auto *restoreButton = setup.addButton(
-            QStringLiteral("Ripristina backup ZIP / Restore ZIP backup"), QMessageBox::ActionRole);
-        restoreButton->setObjectName("restoreStartupBackup");
-        auto *cancelButton = setup.addButton(
-            QStringLiteral("Annulla / Cancel"), QMessageBox::RejectRole);
-        setup.setDefaultButton(openButton);
-        setup.setEscapeButton(cancelButton);
-        setup.exec();
-
-        if (setup.clickedButton() == restoreButton) {
-            if (restoreBackupAndOpen(true)) return true;
-            continue;
-        }
-        if (setup.clickedButton() != openButton) return false;
-
-        folder = chooseDatabaseFolder(
-            QStringLiteral("Scegli la cartella del database / Choose the database folder")
-        );
-        if (folder.isEmpty()) {
-            DiagnosticLog::info(QStringLiteral("First setup cancelled while choosing database folder"));
-            return false;
-        }
-        DiagnosticLog::info(QStringLiteral("Database folder selected"));
-    }
-    return openDatabaseAt(folder, true);
+void MainWindow::openArchive() {
+    if (chooseExistingArchive()) refresh();
 }
 
 bool MainWindow::openDatabaseAt(const QString &folder, bool remember) {
-    QDir dir(folder);
+    return openDatabaseFile(QDir(folder).filePath(kDbName), remember);
+}
+
+bool MainWindow::openDatabaseFile(const QString &filePath, bool remember,
+                                   std::optional<AppCurrency::Currency> newCurrency) {
+    const QString path = QFileInfo(filePath).absoluteFilePath();
+    QDir dir = QFileInfo(path).absoluteDir();
+    const bool databaseExisted = QFileInfo::exists(path);
+    if (newCurrency && databaseExisted) {
+        QMessageBox::warning(this, L("Archivio già presente", "Archive already exists"),
+            L("Il file esiste già. Aprilo come archivio esistente oppure scegli un’altra cartella.",
+              "The file already exists. Open it as an existing archive or choose another folder."));
+        return false;
+    }
+    if (!newCurrency) {
+        // Validate before touching SQLite or closing the active archive. A file
+        // chooser must never create a database or initialize an unrelated one.
+        QFile file(path);
+        bool valid = databaseExisted && file.open(QIODevice::ReadOnly)
+            && file.read(16) == QByteArray("SQLite format 3\0", 16);
+        file.close();
+        const QString connection = QStringLiteral("archive-probe-%1").arg(QUuid::createUuid().toString());
+        if (valid) {
+            {
+                auto probe = QSqlDatabase::addDatabase("QSQLITE", connection);
+                probe.setDatabaseName(path);
+                probe.setConnectOptions("QSQLITE_OPEN_READONLY");
+                valid = probe.open();
+                if (valid) {
+                    QSqlQuery query(probe);
+                    valid = query.exec("SELECT id, purchase_date, site, euro_cents, sats, txid FROM purchases LIMIT 0");
+                }
+                probe.close();
+            }
+            QSqlDatabase::removeDatabase(connection);
+        }
+        if (!valid) {
+            QMessageBox::warning(this, L("Archivio non valido", "Invalid archive"),
+                L("Seleziona un archivio SQLite valido di BTC Purchase Tracker. Per recuperare uno ZIP usa Ripristina un backup.",
+                  "Select a valid BTC Purchase Tracker SQLite archive. To recover a ZIP file, use Restore a backup."));
+            return false;
+        }
+    }
     if (!dir.exists() && !dir.mkpath(".")) {
-        DiagnosticLog::error(QStringLiteral("Unable to create or access database folder"));
-        QMessageBox::critical(
-            this,
-            L("Errore", "Error"),
-            L(
-                "Impossibile creare o accedere alla cartella scelta.",
-                "Unable to create or access the selected folder."
-            )
-        );
+        QMessageBox::critical(this, L("Errore", "Error"),
+            L("Impossibile creare o accedere alla cartella scelta.", "Unable to create or access the selected folder."));
         return false;
     }
-
-    const QString path = dir.filePath(kDbName);
-    const bool databaseExisted = QFile::exists(path);
-
-    AppCurrency::Currency newDatabaseCurrency = AppCurrency::Currency::Euro;
-    if (!databaseExisted && !chooseInitialCurrency(&newDatabaseCurrency)) {
-        DiagnosticLog::info(QStringLiteral("First setup cancelled while choosing currency"));
-        return false;
-    }
+    const QString previousPath = m_db.filePath();
+    auto reopenPrevious = [&] {
+        m_db.close();
+        if (!previousPath.isEmpty()) { QString ignored; m_db.open(previousPath, &ignored); }
+    };
+    const auto newDatabaseCurrency = newCurrency.value_or(AppCurrency::Currency::Euro);
 
     DiagnosticLog::info(databaseExisted
         ? QStringLiteral("Opening existing database")
@@ -914,6 +940,7 @@ bool MainWindow::openDatabaseAt(const QString &folder, bool remember) {
     if (!m_db.open(path, &error)) {
         DiagnosticLog::error(QStringLiteral("Database open failed: %1").arg(error));
         QMessageBox::critical(this, L("Errore database", "Database error"), error);
+        reopenPrevious();
         return false;
     }
 
@@ -934,7 +961,7 @@ bool MainWindow::openDatabaseAt(const QString &folder, bool remember) {
             // chiesta di nuovo la valuta invece di scambiarlo per un DB legacy.
             if (!databaseExisted)
                 QFile::remove(path);
-
+            reopenPrevious();
             return false;
         }
 
@@ -948,11 +975,18 @@ bool MainWindow::openDatabaseAt(const QString &folder, bool remember) {
 
     if (remember) {
         QSettings settings(kOrg, kApp);
-        settings.setValue(kDbKey, QFileInfo(folder).absoluteFilePath());
+        settings.setValue(kDbKey, dir.absolutePath());
+        settings.setValue(kDbFileKey, path);
+        settings.sync();
     }
 
     // buildUi() viene eseguito prima dell'apertura del database: ora che la
     // valuta è nota aggiorniamo immediatamente tutte le etichette.
+    {
+        QSignalBlocker searchBlocker(m_searchField), yearBlocker(m_yearFilter);
+        m_searchField->clear();
+        m_yearFilter->setCurrentIndex(0);
+    }
     applyLanguage();
 
     QString csvError;
@@ -1055,6 +1089,19 @@ void MainWindow::buildUi() {
     m_chartTitle->setFont(chartTitleFont);
 
     m_priceChart = new PurchasePriceChart(chartBox);
+    m_priceChart->setObjectName("purchasePriceChart");
+    m_priceChart->purchaseClicked = [this](qint64 id) {
+        for (int row = 0; row < m_table->rowCount(); ++row) {
+            auto *item = m_table->item(row, 0);
+            if (item && item->data(Qt::UserRole).toLongLong() == id) {
+                m_table->setCurrentCell(row, 0);
+                m_table->selectRow(row);
+                m_table->scrollToItem(item, QAbstractItemView::PositionAtCenter);
+                m_table->setFocus(Qt::MouseFocusReason);
+                break;
+            }
+        }
+    };
     chartLayout->addWidget(m_chartTitle);
     chartLayout->addWidget(m_priceChart);
     outer->addWidget(chartBox);
@@ -1082,6 +1129,12 @@ void MainWindow::buildUi() {
     m_table->setColumnWidth(7, 175);
     m_table->setColumnWidth(8, 145);
 
+    m_emptyState = new QLabel(this);
+    m_emptyState->setObjectName("emptyArchiveMessage");
+    m_emptyState->setAlignment(Qt::AlignCenter);
+    m_emptyState->setWordWrap(true);
+    m_emptyState->hide();
+    outer->addWidget(m_emptyState);
     outer->addWidget(m_table, 1);
 
     auto *actions = new QHBoxLayout;
@@ -1103,6 +1156,12 @@ void MainWindow::buildUi() {
     setCentralWidget(central);
 
     m_databaseMenu = menuBar()->addMenu(QString());
+    m_newArchiveAction = m_databaseMenu->addAction(QString(), this, &MainWindow::newArchive);
+    m_newArchiveAction->setObjectName("newArchiveAction");
+    m_openArchiveAction = m_databaseMenu->addAction(QString(), this, &MainWindow::openArchive);
+    m_openArchiveAction->setObjectName("openArchiveAction");
+    m_databaseMenu->addSeparator();
+    m_fullBackupAction = m_databaseMenu->addAction(QString(), this, &MainWindow::backupDatabase);
     m_showPathAction = m_databaseMenu->addAction(QString(), this, &MainWindow::showDatabasePath);
     m_changeFolderAction = m_databaseMenu->addAction(QString(), this, &MainWindow::changeDatabaseFolder);
     m_restoreBackupAction = m_databaseMenu->addAction(QString(), this, &MainWindow::restoreBackup);
@@ -1271,6 +1330,8 @@ void MainWindow::applyLanguage() {
     updateSearchPlaceholder();
 
     m_chartTitle->setText(L("ANDAMENTO PREZZO DI ACQUISTO", "PURCHASE PRICE TREND"));
+    m_priceChart->setToolTip(L("Clicca un punto per selezionare l’acquisto nell’elenco.",
+                              "Click a point to select the purchase in the table."));
     if (m_priceChart)
         m_priceChart->setCurrency(m_db.currency());
 
@@ -1298,8 +1359,12 @@ void MainWindow::applyLanguage() {
     m_backupButton->setText(L("Backup completo", "Full backup"));
     m_restoreBackupAction->setText(L("Ripristina backup…", "Restore backup…"));
 
-    m_databaseMenu->setTitle("Database");
-    m_showPathAction->setText(L("Mostra percorso", "Show path"));
+    setLocale(AppLanguage::locale());
+    m_databaseMenu->setTitle(L("Archivio", "Archive"));
+    m_newArchiveAction->setText(L("Nuovo archivio…", "New archive…"));
+    m_openArchiveAction->setText(L("Apri archivio…", "Open archive…"));
+    m_fullBackupAction->setText(L("Crea backup completo…", "Create full backup…"));
+    m_showPathAction->setText(L("Mostra percorso archivio", "Show archive path"));
     m_changeFolderAction->setText(L("Cambia cartella…", "Change folder…"));
 
     m_settingsMenu->setTitle(L("Impostazioni", "Settings"));
@@ -1321,7 +1386,7 @@ void MainWindow::applyLanguage() {
     m_aboutAction->setText("BTC Purchase Tracker");
 
     if (!m_db.filePath().isEmpty())
-        m_dbPath->setText("Database: " + m_db.filePath());
+        m_dbPath->setText(L("Archivio: ", "Archive: ") + m_db.filePath());
 }
 
 void MainWindow::updateSearchPlaceholder() {
@@ -1491,9 +1556,9 @@ void MainWindow::resetApplication() {
         L("Ripristino completato", "Reset complete"),
         L(
             "L'applicazione è stata ripristinata. Ora verrà chiusa.\n\n"
-            "Al prossimo avvio dovrai scegliere nuovamente la cartella del database e la valuta EUR/USD.",
+            "Al prossimo avvio potrai creare un archivio, aprirne uno esistente o ripristinare un backup.",
             "The application has been reset and will now close.\n\n"
-            "On the next launch you will choose the database folder and EUR/USD currency again."
+            "On the next launch you can create an archive, open an existing one or restore a backup."
         )
     );
 
@@ -1637,7 +1702,7 @@ void MainWindow::showAbout() {
     title->setFont(titleFont);
     title->setAlignment(Qt::AlignCenter);
 
-    auto *version = new QLabel(L("Versione 1.4.0", "Version 1.4.0"), &dialog);
+    auto *version = new QLabel(L("Versione 1.5.0", "Version 1.5.0"), &dialog);
     version->setAlignment(Qt::AlignCenter);
 
     auto *description = new QLabel(
@@ -1796,6 +1861,11 @@ void MainWindow::refresh() {
 
     m_table->setSortingEnabled(false);
     m_table->setRowCount(rows.size());
+    m_emptyState->setText(allRows.isEmpty()
+        ? L("Non hai ancora registrato acquisti. Premi Nuovo acquisto per iniziare.",
+            "You have not recorded any purchases yet. Click New purchase to get started.")
+        : L("Nessun acquisto corrisponde ai filtri di ricerca.", "No purchases match your search filters."));
+    m_emptyState->setVisible(rows.isEmpty());
 
     const auto currency = m_db.currency();
     QVector<PurchaseChartPoint> chartPoints;
@@ -1830,7 +1900,7 @@ void MainWindow::refresh() {
                 static_cast<long double>(p.sats)
             );
             setSortable(5, formatPurchasePrice(price, currency), price);
-            chartPoints.append({p.date, price, p.euroCents});
+            chartPoints.append({p.date, price, p.euroCents, p.id, p.site, p.sats});
         } else {
             setSortable(5, QStringLiteral("—"), 0.0);
         }
@@ -1916,7 +1986,7 @@ void MainWindow::refresh() {
         QString::number(sats)
     );
 
-    m_dbPath->setText("Database: " + m_db.filePath());
+    m_dbPath->setText(L("Archivio: ", "Archive: ") + m_db.filePath());
 }
 
 QVector<Purchase> MainWindow::filteredPurchases(
@@ -2442,16 +2512,13 @@ void MainWindow::restoreBackup() {
 
 bool MainWindow::restoreBackupAndOpen(bool firstSetup) {
     const QString source = QFileDialog::getOpenFileName(this,
-        firstSetup
-            ? QStringLiteral("Ripristina backup ZIP / Restore ZIP backup")
-            : L("Ripristina backup", "Restore backup"),
+        L("Ripristina un backup", "Restore a backup"),
         QString(),
         firstSetup ? QStringLiteral("ZIP (*.zip)")
                    : L("Backup (*.zip *.sqlite *.db)", "Backups (*.zip *.sqlite *.db)"));
     if (source.isEmpty()) return false;
-    const QString parent = chooseDatabaseFolder(firstSetup
-        ? QStringLiteral("Scegli dove creare la cartella ripristinata / Choose where to create the restored folder")
-        : L("Scegli dove creare la cartella ripristinata", "Choose where to create the restored folder"));
+    const QString parent = chooseDatabaseFolder(
+        L("Scegli dove creare la cartella ripristinata", "Choose where to create the restored folder"));
     if (parent.isEmpty()) return false;
     QString restoredFolder, error;
     QApplication::setOverrideCursor(Qt::WaitCursor);

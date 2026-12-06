@@ -1,48 +1,49 @@
-# BTC Purchase Tracker v1.4.0
+# BTC Purchase Tracker v1.5.0
 
 ## English
 
-BTC Purchase Tracker 1.4.0 lets you keep order details and a screenshot with each
-purchase, alongside your existing amounts and purchase-price history.
+BTC Purchase Tracker 1.5.0 introduces a guided welcome screen and connects the
+purchase-price chart directly to your purchase history.
 
-- Add optional multiline **Notes** for order IDs, coordinators, payment references or other details. Read the full note on hover and find it with global search or the Notes filter.
-- Associate one **PNG, JPEG or BMP screenshot** with a purchase. The app saves its own copy and opens it from the table using your default image viewer.
-- Create a **Full backup** ZIP containing a consistent database snapshot and every referenced screenshot.
-- Restore a ZIP directly from the bilingual first-setup screen, including after an application reset. The restored database supplies its currency automatically.
-- Restore ZIP backups through **Database → Restore backup…** into a new folder. Previous SQLite backups are also accepted.
-- Export and import notes and relative screenshot references through CSV, including multiline text. PDF reports include notes and file references.
-- Contact the developer from **Info → BTC Purchase Tracker**, using the clickable email address or **Copy email** button.
-- The **BTC** label supports recording purchases received on-chain or through Lightning. EUR/USD databases and Italian/English interface options are supported.
+- **A new welcome screen** with the original app icon, a discreet GitHub link and developer contact.
+- **Three clear starting points:** start a new archive, open an existing archive, or restore a full ZIP backup.
+- **Simpler archive creation:** choose EUR or USD explicitly, then accept the suggested local app-data folder or select another location. Existing archives and restored backups automatically retain their saved currency.
+- **One interface language at a time:** Italian on Italian-language systems, English otherwise, with a saved manual choice taking priority. Change language immediately from the welcome screen or later in Settings.
+- **Click the chart to find a purchase:** its row is selected and scrolled into view. Sorting, search and year filters are respected. Overlapping points offer a menu to choose the purchase.
+- **An Archive menu** for creating, opening, locating, copying and backing up your data, plus a helpful message before your first purchase.
+- **Direct reopening:** normal launches go straight to the last archive. Missing files lead back to welcome with guidance; cancelled or failed setup choices can be retried.
 
-Existing databases are upgraded automatically. Databases containing purchases
-receive a pre-upgrade SQLite backup. CSV files from previous versions remain importable.
+Version 1.5.0 keeps the database fields, CSV format, full-backup format and
+purchase-price calculation introduced in earlier releases. Existing EUR/USD
+archives, old CSVs, notes and screenshot associations remain supported. Older
+archives missing the notes/screenshot fields still receive the existing migration
+and pre-upgrade snapshot when populated. Keep **Allegati** beside the SQLite file
+when copying an archive manually, or use **Create full backup…** for a complete ZIP.
 
-For a complete transfer, use Full backup or copy the database and Allegati folder
-together. CSV files carry text and image references. The ZIP format is unencrypted,
-uncompressed and limited to archives smaller than 4 GiB. Replaced or detached image
-copies are retained on disk; full backups contain the images referenced by their
-database snapshot. See README.md for restore steps and compatibility details.
+Native file/folder dialogs can use the operating system's own language and
+appearance. The welcome screen is for setup and archive recovery; normal launches
+open your data directly.
 
 ## Italiano
 
-BTC Purchase Tracker 1.4.0 permette di conservare dettagli dell’ordine e uno
-screenshot per ogni acquisto, insieme agli importi e allo storico dei prezzi.
+BTC Purchase Tracker 1.5.0 introduce un avvio guidato e collega direttamente il
+grafico dei prezzi allo storico degli acquisti.
 
-- Aggiungi **Note** facoltative su più righe per ID ordine, coordinatore, riferimenti del pagamento e altri dettagli. Leggi il testo completo passando il mouse e ritrovalo con la ricerca globale o il filtro Note.
-- Associa uno **screenshot PNG, JPEG o BMP** all’acquisto. Il programma ne conserva una copia e lo apre dalla tabella con il visualizzatore predefinito.
-- Crea un **Backup completo** in ZIP con una copia coerente del database e tutti gli screenshot associati.
-- Ripristina direttamente uno ZIP dalla schermata bilingue di prima configurazione, anche dopo un reset. La valuta viene recuperata automaticamente dal database.
-- Recupera lo ZIP da **Database → Ripristina backup…** in una nuova cartella. Sono accettati anche i precedenti backup SQLite.
-- Esporta e importa tramite CSV note e riferimenti relativi agli screenshot, anche con testo su più righe. Il report PDF comprende note e riferimenti ai file.
-- Contatta lo sviluppatore da **Info → BTC Purchase Tracker**, tramite indirizzo email cliccabile o pulsante **Copia email**.
-- L’etichetta **BTC** comprende gli acquisti ricevuti on-chain o tramite Lightning. Sono supportati i database EUR/USD e l’interfaccia italiano/inglese.
+- **Nuovo benvenuto** con l’icona originale, un link GitHub discreto e il contatto dello sviluppatore.
+- **Tre scelte chiare:** iniziare un nuovo archivio, aprire un archivio esistente oppure ripristinare un backup ZIP completo.
+- **Creazione semplificata:** selezioni esplicitamente EUR o USD e accetti la cartella dati locale proposta oppure ne scegli un’altra. Archivi esistenti e backup ripristinati mantengono automaticamente la valuta salvata.
+- **Una sola lingua alla volta:** italiano sui sistemi in italiano, inglese negli altri casi, con precedenza alla scelta manuale salvata. Puoi cambiare subito lingua nel benvenuto o successivamente nelle Impostazioni.
+- **Clic dal grafico all’acquisto:** la riga corrispondente viene selezionata e l’elenco scorre per mostrarla. Ordinamento, ricerca e filtro anno sono rispettati. Per punti sovrapposti compare un menu di scelta.
+- **Menu Archivio** per creare, aprire, individuare, copiare e salvare i dati, con un messaggio utile prima del primo acquisto.
+- **Riapertura diretta:** negli avvii normali si entra nell’ultimo archivio. Se manca compare il benvenuto con una spiegazione; annullamenti ed errori nella configurazione permettono di riprovare.
 
-I database esistenti vengono aggiornati automaticamente. Se contengono acquisti,
-prima dell’aggiornamento viene creata una copia SQLite di sicurezza.
-I CSV delle versioni precedenti restano importabili.
+La 1.5.0 mantiene campi del database, formato CSV, formato dei backup completi e
+calcolo del prezzo/BTC delle versioni precedenti. Restano supportati archivi
+EUR/USD, vecchi CSV, note e collegamenti agli screenshot. Gli archivi precedenti
+ai campi note/screenshot ricevono ancora la migrazione già prevista, con copia
+preventiva se contengono acquisti. Per un trasferimento manuale conserva
+**Allegati** accanto al file SQLite, oppure usa **Crea backup completo…** per lo ZIP.
 
-Per trasferire tutto usa Backup completo oppure copia insieme database e cartella
-Allegati. I CSV conservano testo e riferimenti alle immagini. Gli ZIP sono privi di
-cifratura e compressione e devono essere inferiori a 4 GiB. Le immagini sostituite o
-scollegate restano sul disco; i backup completi includono quelle associate alla loro
-copia del database. Istruzioni e dettagli di compatibilità sono in README.md.
+I selettori nativi di file e cartelle possono usare lingua e aspetto del sistema
+operativo. Il benvenuto serve alla configurazione e al recupero dell’archivio;
+gli avvii normali aprono direttamente i dati.

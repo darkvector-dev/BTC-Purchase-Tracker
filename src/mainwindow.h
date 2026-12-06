@@ -3,6 +3,7 @@
 #include "database.h"
 #include "searchfilter.h"
 #include <QMainWindow>
+#include <optional>
 
 class QLabel;
 class QTableWidget;
@@ -18,6 +19,7 @@ class MainWindow : public QMainWindow {
     Q_OBJECT
 public:
     explicit MainWindow(QWidget *parent = nullptr);
+    bool isReady() const { return m_ready; }
 
 protected:
     void closeEvent(QCloseEvent *event) override;
@@ -34,6 +36,8 @@ private slots:
     void restoreBackup();
     void openScreenshot(qint64 purchaseId);
     void showDatabasePath();
+    void newArchive();
+    void openArchive();
     void changeDatabaseFolder();
     void resetApplication();
     void exportDiagnosticLog();
@@ -42,9 +46,12 @@ private slots:
 
 private:
     bool initializeDatabase();
+    bool runStartup(bool missingArchive = false, bool createPage = false);
+    bool chooseExistingArchive();
     bool restoreBackupAndOpen(bool firstSetup);
     bool openDatabaseAt(const QString &folder, bool remember = true);
-    bool chooseInitialCurrency(AppCurrency::Currency *currency);
+    bool openDatabaseFile(const QString &path, bool remember = true,
+                          std::optional<AppCurrency::Currency> newCurrency = std::nullopt);
     void buildUi();
     void applyLanguage();
     void changeLanguage(bool english);
@@ -61,6 +68,7 @@ private:
     QString chooseDatabaseFolder(const QString &title, const QString &initial = QString());
 
     Database m_db;
+    bool m_ready{false};
     QTableWidget *m_table{};
     QLabel *m_totalEuro{};
     QLabel *m_totalBtc{};
@@ -92,6 +100,7 @@ private:
     QPushButton *m_exportPdfButton{};
     QPushButton *m_monthlySummaryButton{};
     QPushButton *m_backupButton{};
+    QLabel *m_emptyState{};
 
     QMenu *m_databaseMenu{};
     QMenu *m_settingsMenu{};
@@ -102,6 +111,9 @@ private:
     QMenu *m_infoMenu{};
 
     QAction *m_showPathAction{};
+    QAction *m_newArchiveAction{};
+    QAction *m_openArchiveAction{};
+    QAction *m_fullBackupAction{};
     QAction *m_changeFolderAction{};
     QAction *m_restoreBackupAction{};
     QAction *m_italianAction{};

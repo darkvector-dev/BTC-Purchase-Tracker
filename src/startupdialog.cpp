@@ -63,18 +63,6 @@ StartupDialog::StartupDialog(QWidget *parent, bool missingArchive) : QDialog(par
     header->addWidget(m_language);
     outer->addLayout(header);
 
-    auto *dateRow = new QHBoxLayout;
-    dateRow->setContentsMargins(30, 0, 30, 4);
-    m_dateFormatLabel = new QLabel(this);
-    dateRow->addWidget(m_dateFormatLabel);
-    m_dateFormat = new QComboBox(this);
-    m_dateFormat->setObjectName("startupDateFormat");
-    for (int i = 0; i < 3; ++i) m_dateFormat->addItem(QString(), i);
-    m_dateFormat->setCurrentIndex(static_cast<int>(AppFormatting::dateFormat()));
-    m_dateFormatLabel->setBuddy(m_dateFormat);
-    dateRow->addWidget(m_dateFormat, 1);
-    outer->addLayout(dateRow);
-
     auto *scroll = new QScrollArea(this);
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
@@ -176,6 +164,20 @@ StartupDialog::StartupDialog(QWidget *parent, bool missingArchive) : QDialog(par
     m_currencyHelp = new QLabel(createPage); m_currencyHelp->setWordWrap(true);
     m_currencyHelp->setFont(small); createLayout->addWidget(m_currencyHelp);
     createLayout->addSpacing(12);
+    m_dateFormatLabel = new QLabel(createPage);
+    createLayout->addWidget(m_dateFormatLabel);
+    m_dateFormat = new QComboBox(createPage);
+    m_dateFormat->setObjectName("startupDateFormat");
+    for (int i = 0; i < 3; ++i) m_dateFormat->addItem(QString(), i);
+    m_dateFormat->setCurrentIndex(static_cast<int>(AppFormatting::dateFormat()));
+    m_dateFormatLabel->setBuddy(m_dateFormat);
+    createLayout->addWidget(m_dateFormat);
+    m_dateFormatHelp = new QLabel(createPage);
+    m_dateFormatHelp->setObjectName("startupDateFormatHelp");
+    m_dateFormatHelp->setWordWrap(true);
+    m_dateFormatHelp->setFont(small);
+    createLayout->addWidget(m_dateFormatHelp);
+    createLayout->addSpacing(12);
     m_folderLabel = new QLabel(createPage); createLayout->addWidget(m_folderLabel);
     m_folder = new QLineEdit(defaultFolder(), createPage);
     m_folder->setObjectName("startupFolder"); m_folder->setReadOnly(true);
@@ -244,8 +246,9 @@ void StartupDialog::applyLanguage() {
     m_dateFormatLabel->setText(L("Formato data", "Date format"));
     for (int i = 0; i < 3; ++i)
         m_dateFormat->setItemText(i, AppFormatting::dateFormatLabel(static_cast<AppFormatting::DateFormat>(i)));
-    m_dateFormat->setToolTip(L("Preferenza modificabile nelle Impostazioni. I CSV vengono esportati con date ISO (AAAA-MM-GG).",
-        "You can change this preference in Settings. CSV exports always use ISO dates (YYYY-MM-DD)."));
+    m_dateFormatHelp->setText(L("Puoi cambiare il formato dalle Impostazioni.\nI CSV, anche automatici, usano sempre date ISO: AAAA-MM-GG (es. 2026-11-13).",
+        "You can change the format in Settings.\nCSV files, including automatic copies, always use ISO dates: YYYY-MM-DD (e.g. 2026-11-13)."));
+    m_dateFormat->setToolTip(m_dateFormatHelp->text());
     m_welcome->setText(L("Benvenuto", "Welcome"));
     m_subtitle->setText(L("Il tuo registro personale degli acquisti Bitcoin.", "Your personal record of Bitcoin purchases."));
     const QString linkColor = palette().color(QPalette::Link).name();
@@ -260,8 +263,8 @@ void StartupDialog::applyLanguage() {
         "Your last archive is unavailable. If it was on an external drive, reconnect it and choose Open an existing archive, or restore a backup."));
     m_back->setText(L("← Indietro", "← Back"));
     m_createTitle->setText(L("Nuovo archivio", "New archive"));
-    m_createHelp->setText(L("Scegli la valuta e dove salvare i tuoi acquisti. Puoi usare la cartella proposta oppure sceglierne un’altra.",
-        "Choose a currency and where to save your purchases. Use the suggested folder or choose a different location."));
+    m_createHelp->setText(L("Scegli la valuta, il formato delle date nell’app e dove salvare i tuoi acquisti. Puoi usare la cartella proposta oppure sceglierne un’altra.",
+        "Choose a currency, the date format in the app and where to save your purchases. Use the suggested folder or choose a different location."));
     m_currencyLabel->setText(L("Valuta dell’archivio", "Archive currency"));
     m_currency->setItemText(0, L("Seleziona una valuta…", "Choose a currency…"));
     m_currency->setItemText(2, L("Dollaro statunitense (USD)", "US dollar (USD)"));

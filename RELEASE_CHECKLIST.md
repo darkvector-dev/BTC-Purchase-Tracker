@@ -21,6 +21,11 @@
   verify that a saved manual preference overrides system language.
 - Verify welcome in IT/EN and light/dark, including the original icon, GitHub
   link, email, keyboard navigation and a small display/high display scaling.
+- Verify that Date format is absent from welcome and appears directly below currency
+  in New archive, with a visible localized ISO CSV note and example. Check Back,
+  language changes and saved-date preference retention.
+- Check that the full-backup save dialog proposes a ZIP filename with the local
+  date and time (YYYY-MM-DD_HH-mm-ss), and that a renamed ZIP still restores.
 - Create both EUR and USD archives; no currency is preselected. Check the
   proposed application-data folder, custom folder, Back, cancel and refusal to
   overwrite an existing archive.

@@ -10,8 +10,9 @@ purchase-price chart directly to your purchase history.
 - **Simpler archive creation:** choose EUR or USD explicitly, then accept the suggested local app-data folder or select another location. Existing archives and restored backups automatically retain their saved currency.
 - **One interface language at a time:** Italian on Italian-language systems, English otherwise, with a saved manual choice taking priority. Change language immediately from the welcome screen or later in Settings.
 - **Localized numbers:** dashboard, table, charts, monthly summaries and PDF follow the selected interface language, independently of EUR/USD. BTC and money entry/editing follow the same convention.
-- **Choose your date format:** day first, month first or ISO, in welcome and Settings. Stored dates remain unchanged.
+- **Choose your date format:** day first, month first or ISO, directly below currency in New archive and later in Settings. A visible note explains the ISO CSV format. Stored dates remain unchanged.
 - **ISO CSV dates:** manual exports and the automatic CSV copy now write YYYY-MM-DD. Old day-first CSVs remain importable; numeric CSV conventions and columns stay compatible. The automatic copy can switch to ISO as soon as the updated app opens the archive.
+- **Dated ZIP backup names:** the save dialog proposes the local date and time in the filename (YYYY-MM-DD_HH-mm-ss), making backup history easier to recognize and sort.
 - **Click the chart to find a purchase:** its row is selected and scrolled into view. Sorting, search and year filters are respected. Overlapping points offer a menu to choose the purchase.
 - **An Archive menu** for creating, opening, locating, copying and backing up your data, plus a helpful message before your first purchase.
 - **macOS folder selection:** creation, restore and archive relocation use the Qt picker, including before the main window is visible.
@@ -38,8 +39,9 @@ grafico dei prezzi allo storico degli acquisti.
 - **Creazione semplificata:** selezioni esplicitamente EUR o USD e accetti la cartella dati locale proposta oppure ne scegli un’altra. Archivi esistenti e backup ripristinati mantengono automaticamente la valuta salvata.
 - **Una sola lingua alla volta:** italiano sui sistemi in italiano, inglese negli altri casi, con precedenza alla scelta manuale salvata. Puoi cambiare subito lingua nel benvenuto o successivamente nelle Impostazioni.
 - **Numeri localizzati:** schede, tabella, grafici, riepilogo mensile e PDF seguono la lingua dell’interfaccia, indipendentemente da EUR/USD. Inserimento e modifica degli importi seguono la stessa convenzione.
-- **Formato data a scelta:** giorno/mese, mese/giorno oppure ISO, nel benvenuto e nelle Impostazioni. Le date salvate rimangono identiche.
+- **Formato data a scelta:** giorno/mese, mese/giorno oppure ISO, subito sotto la valuta in Nuovo archivio e successivamente nelle Impostazioni. Una nota visibile spiega il formato ISO dei CSV. Le date salvate rimangono identiche.
 - **Date ISO nei CSV:** esportazione manuale e copia automatica usano ora AAAA-MM-GG. I vecchi CSV giorno/mese restano importabili; numeri e colonne mantengono le convenzioni precedenti. Il CSV automatico può passare a ISO già all’apertura dell’archivio con la versione aggiornata.
+- **Nomi datati per i backup ZIP:** il salvataggio propone data e ora locali nel nome del file (AAAA-MM-GG_OO-mm-ss), per riconoscere e ordinare più facilmente lo storico.
 - **Clic dal grafico all’acquisto:** la riga corrispondente viene selezionata e l’elenco scorre per mostrarla. Ordinamento, ricerca e filtro anno sono rispettati. Per punti sovrapposti compare un menu di scelta.
 - **Menu Archivio** per creare, aprire, individuare, copiare e salvare i dati, con un messaggio utile prima del primo acquisto.
 - **Selezione cartelle su macOS:** creazione, ripristino e spostamento usano il selettore Qt, anche prima che la finestra principale sia visibile.

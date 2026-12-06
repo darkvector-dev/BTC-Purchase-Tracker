@@ -2409,8 +2409,10 @@ void MainWindow::exportPdf() {
 }
 
 void MainWindow::backupDatabase() {
+    const QString suggestedName = QStringLiteral("btc-purchase-tracker-backup-%1.zip")
+        .arg(QDateTime::currentDateTime().toString("yyyy-MM-dd_HH-mm-ss"));
     QString path = QFileDialog::getSaveFileName(this,
-        L("Backup completo", "Full backup"), "btc-purchase-tracker-backup.zip", "ZIP (*.zip)");
+        L("Backup completo", "Full backup"), suggestedName, "ZIP (*.zip)");
     if (path.isEmpty()) return;
     if (!path.endsWith(".zip", Qt::CaseInsensitive)) path += ".zip";
     QString error;

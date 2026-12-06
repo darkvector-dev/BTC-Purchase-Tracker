@@ -29,7 +29,7 @@ private:
     QStackedWidget *m_pages{};
     QComboBox *m_language{};
     QComboBox *m_dateFormat{};
-    QLabel *m_dateFormatLabel{};
+    QLabel *m_dateFormatLabel{}, *m_dateFormatHelp{};
     QLabel *m_languageLabel{}, *m_welcome{}, *m_subtitle{}, *m_github{}, *m_creator{}, *m_contact{};
     QLabel *m_question{}, *m_local{}, *m_missing{}, *m_createTitle{}, *m_createHelp{};
     QLabel *m_currencyLabel{}, *m_currencyHelp{}, *m_folderLabel{};

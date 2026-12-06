@@ -24,8 +24,9 @@ It is designed to work without accounts, cloud services or wallet connections: y
 - On macOS, all folder choices use the Qt directory picker, including archive creation, restore destinations and archive relocation.
 - Opening an existing file validates that it is a tracker archive before opening it. Unrelated or invalid files are rejected.
 - Numbers throughout the interface and PDF follow the selected IT/EN language through QLocale, independently of archive currency.
-- Choose day-first, month-first or ISO dates in welcome or Settings → Date format. The preference is reversible and does not change stored dates.
+- Choose day-first, month-first or ISO dates directly below currency in **New archive**, or later in **Settings → Date format**. The preference is reversible and does not change stored dates.
 - Manual CSV exports and the automatic CSV copy now write ISO dates (**YYYY-MM-DD**). Legacy day-first CSVs remain importable; numeric CSV conventions and column order are retained.
+- Full ZIP backups propose a filename with the local date and time (**YYYY-MM-DD_HH-mm-ss**) to help organize backup history.
 - Database fields, integer precision, purchase-price calculation and full-backup format are unchanged from 1.4.0.
 
 **Italiano**
@@ -40,8 +41,9 @@ It is designed to work without accounts, cloud services or wallet connections: y
 - Su macOS tutte le scelte di cartella usano il selettore Qt, compresi creazione archivio, destinazione del ripristino e spostamento dell’archivio.
 - L’apertura verifica che il file scelto sia un archivio del tracker prima di aprirlo. File non validi o di altri programmi vengono rifiutati.
 - I numeri nell’interfaccia e nei PDF seguono la lingua IT/EN scelta tramite QLocale, indipendentemente dalla valuta dell’archivio.
-- Scegli date giorno/mese, mese/giorno oppure ISO nel benvenuto o in Impostazioni → Formato data. La preferenza è modificabile e non cambia le date salvate.
+- Scegli date giorno/mese, mese/giorno oppure ISO subito sotto la valuta in **Nuovo archivio**, o successivamente in **Impostazioni → Formato data**. La preferenza è modificabile e non cambia le date salvate.
 - CSV manuali e copia automatica usano ora date ISO (**AAAA-MM-GG**). I vecchi CSV giorno/mese restano importabili; convenzioni numeriche e ordine delle colonne vengono mantenuti.
+- I backup ZIP completi propongono un nome con data e ora locali (**AAAA-MM-GG_OO-mm-ss**) per organizzare lo storico.
 - Campi del database, precisione intera, calcolo del prezzo/BTC e formato dei backup completi restano quelli della 1.4.0.
 
 ## Changes in 1.4.0 / Novità della 1.4.0
@@ -148,13 +150,15 @@ The application stores its data locally in:
 
 ## First launch and archive management
 
-The welcome screen has language and date-format selectors, the original app icon, a link to
+The welcome screen has a language selector, the original app icon, a link to
 [GitHub](https://github.com/darkvector-dev/BTC-Purchase-Tracker), and the developer
 contact **darkvector.shimmy735@passfwd.com**.
 
 Choose one of three paths:
 
-1. **Start a new archive** — choose **EUR** or **USD** explicitly, then confirm the
+1. **Start a new archive** — choose **EUR** or **USD** explicitly, then the date
+   format immediately below currency. A visible note explains that manual and
+   automatic CSV files always use ISO dates, for example **2026-11-13**. Confirm the
    proposed folder or use **Change folder…**. **Create archive** stays disabled
    until a currency is selected. The proposed location is an **Archive** subfolder
    of the operating system's per-user application-data directory. If that path
@@ -190,7 +194,7 @@ window is not yet visible during startup restore, it opens independently. Missin
 initial paths start at their closest existing parent, without creating folders.
 The picker intentionally differs from the native macOS panel to avoid depending
 on that panel's integration in these modal flows. Native open/save **file** dialogs
-remain system dialogs and can use operating-system labels and appearance. Existing
+remain system dialogs and can use operating-system labels and appearance.
 Displayed numbers follow the interface language. The EUR/USD numeric conventions of CSV files are retained independently; see the number/date and CSV sections below.
 
 Subsequent launches open the exact last archive directly, without displaying the
@@ -262,8 +266,11 @@ unit explicit. CSV import deliberately uses its separate historical parsing rule
 
 ### Choosing a date format
 
-Choose **Date format** in welcome (also when opening/restoring an archive), or
-later under **Settings → Date format**:
+Choose **Date format** in **New archive**, immediately below currency, or
+later under **Settings → Date format**. The welcome page keeps only the language
+selector. Opening or restoring an archive uses the saved app date preference,
+or the default if none was saved. The new-archive form visibly explains that
+manual and automatic CSV files always use ISO dates, independently of this choice:
 
 | Choice | Example, 13 November 2026 |
 | --- | --- |
@@ -468,6 +475,12 @@ backup** to recover a full ZIP directly. Select the ZIP, then a parent folder fo
 the restored directory. Cancelling either chooser or encountering a restore error
 returns to welcome. The backup supplies its own currency.
 
+The save dialog proposes a filename with the computer’s local date and time,
+for example **btc-purchase-tracker-backup-2026-12-06_14-30-45.zip**. The fixed
+**YYYY-MM-DD_HH-mm-ss** suffix sorts chronologically and helps distinguish backups
+made on the same day. You can edit the proposed name. Backups are still created
+when you choose **Full backup**; this change does not add scheduled ZIP backups.
+
 **Full backup** creates an ordinary, unencrypted ZIP containing:
 
 - **btc-purchase-tracker.sqlite**, produced using SQLite's consistent snapshot operation
@@ -546,8 +559,12 @@ metà arrotondate verso l’alto. Campi non validi, valuta discordante e valori 
 intervallo vengono segnalati; BTC e sats devono essere coerenti. La ricerca usa le
 stesse convenzioni e permette i suffissi **BTC** e **sats**.
 
-Il selettore **Formato data** è disponibile nel benvenuto, anche aprendo o
-ripristinando un archivio, e in **Impostazioni → Formato data**:
+Il selettore **Formato data** è disponibile in **Nuovo archivio**, subito sotto
+la valuta, e in **Impostazioni → Formato data**. La pagina iniziale mantiene solo
+il selettore della lingua. Aprendo o ripristinando un archivio si usa la preferenza
+data già salvata nell’app, oppure quella predefinita. Una nota visibile nel modulo
+di creazione spiega che i CSV, anche automatici, usano sempre date ISO, a
+prescindere da questa scelta:
 
 - **GG/MM/AAAA**: `13/11/2026` (predefinito, come nelle versioni precedenti).
 - **MM/GG/AAAA**: `11/13/2026`.
@@ -594,8 +611,10 @@ senza crearne di nuove. Questo evita la dipendenza dal pannello nativo macOS in
 questi passaggi. I selettori nativi per aprire o salvare **file** restano quelli del
 sistema e possono mantenerne lingua e aspetto.
 
-- **Inizia un nuovo archivio** apre la scelta esplicita EUR/USD e propone una
-  sottocartella **Archive** nella cartella dati utente dell’app. Il percorso è
+- **Inizia un nuovo archivio** apre la scelta esplicita EUR/USD, seguita subito
+  dal formato data. Una nota visibile chiarisce che i CSV, anche automatici, usano
+  sempre date ISO, ad esempio **2026-11-13**. Propone inoltre una sottocartella
+  **Archive** nella cartella dati utente dell’app. Il percorso è
   visibile e modificabile con **Cambia cartella…**. Se esiste già, viene proposto
   un nome numerato. La valuta sarà permanente; **Crea archivio** rimane disabilitato
   finché non la selezioni. Un archivio esistente non viene sovrascritto.
@@ -641,6 +660,13 @@ Clicca **Apri screenshot** nella tabella per aprirla con il visualizzatore del
 sistema. Per sostituire un’immagine mancante o modificata, apri **Modifica** e
 selezionala nuovamente. I PDF riportano note e riferimenti ai file; le immagini
 restano nella cartella Allegati.
+
+Il salvataggio propone un nome con data e ora locali del computer, ad esempio
+**btc-purchase-tracker-backup-2026-12-06_14-30-45.zip**. Il suffisso fisso
+**AAAA-MM-GG_OO-mm-ss** facilita l’ordinamento cronologico e distingue i backup
+fatti nello stesso giorno. Puoi modificare il nome proposto. Gli ZIP vengono
+creati quando scegli **Backup completo**; non viene introdotto un backup ZIP
+programmato.
 
 **Backup completo** crea uno ZIP con una copia coerente del database e tutti
 gli screenshot associati agli acquisti. Se un’immagine associata manca o è

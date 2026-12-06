@@ -16,6 +16,7 @@
 #include <QCryptographicHash>
 #include <QDir>
 #include <QDateEdit>
+#include <QDateTime>
 #include <QFile>
 #include <QFileDialog>
 #include <QHeaderView>
@@ -81,6 +82,10 @@ void languageAndWelcome() {
     AppLanguage::load(); require(!AppLanguage::isEnglish(), "saved Italian preference");
     StartupDialog dialog;
     dialog.show(); QApplication::processEvents();
+    const auto previousDateFormat = AppFormatting::dateFormat();
+    auto *dateFormat = dialog.findChild<QComboBox *>("startupDateFormat");
+    auto *dateHelp = dialog.findChild<QLabel *>("startupDateFormatHelp");
+    require(dateFormat && dateHelp && !dateFormat->isVisible() && !dateHelp->isVisible(), "welcome keeps date choice on the new archive page");
     const QString folder = dialog.folder();
     require(!QFile::exists(QDir(folder).filePath("btc-purchase-tracker.sqlite")), "welcome creates no database");
     require(!dialog.findChild<QLabel *>("startupIcon")->pixmap().isNull(), "embedded icon");
@@ -88,16 +93,31 @@ void languageAndWelcome() {
     dialog.findChild<QComboBox *>("startupLanguage")->setCurrentIndex(1);
     require(button(&dialog, "startupNew")->text().startsWith("Start"), "live English welcome");
     button(&dialog, "startupNew")->click();
+    QApplication::processEvents();
+    auto *currency = dialog.findChild<QComboBox *>("startupCurrency");
+    require(dateFormat->isVisible() && dateHelp->isVisible(), "new archive shows date choice and explanation");
+    require(dateFormat->parentWidget() == currency->parentWidget()
+        && dateFormat->geometry().top() > currency->geometry().bottom(), "date choice follows currency on the create page");
+    require(dateHelp->text().contains("CSV files, including automatic copies")
+        && dateHelp->text().contains("YYYY-MM-DD") && dateHelp->text().contains("2026-11-13"), "English visible ISO CSV explanation");
+    dateFormat->setCurrentIndex(1);
     require(!button(&dialog, "startupCreate")->isEnabled(), "explicit currency required");
     dialog.findChild<QComboBox *>("startupCurrency")->setCurrentIndex(2);
     require(dialog.currency() == AppCurrency::Currency::UsDollar, "USD selected");
     dialog.findChild<QComboBox *>("startupLanguage")->setCurrentIndex(0);
     require(dialog.currency() == AppCurrency::Currency::UsDollar, "language switch preserves currency");
+    require(dateFormat->currentIndex() == 1, "language switch preserves date preference");
+    require(dateHelp->text().contains("I CSV, anche automatici")
+        && dateHelp->text().contains("AAAA-MM-GG") && !dateHelp->text().contains("CSV files"), "Italian visible ISO CSV explanation");
     require(button(&dialog, "startupCreate")->text() == "Crea archivio", "live Italian create page");
     button(&dialog, "startupBack")->click();
     require(button(&dialog, "startupNew")->isVisible(), "back to welcome");
+    require(!dateFormat->isVisible() && !dateHelp->isVisible(), "back hides new archive date controls");
+    button(&dialog, "startupNew")->click();
+    require(dateFormat->currentIndex() == 1, "return to new archive preserves date preference");
     dialog.reject();
     require(!QFile::exists(QDir(folder).filePath("btc-purchase-tracker.sqlite")), "cancel leaves files untouched");
+    AppFormatting::setDateFormat(previousDateFormat);
 }
 
 // Drive real modal dialogs through their public UI. Timer callbacks only act on
@@ -237,14 +257,28 @@ void chartSelection(const QString &file, const QString &invalidFile) {
     auto *chart = window.findChild<QWidget *>("purchasePriceChart");
     require(chart && table->rowCount() == 35, "chart fixture ready");
     QTimer cancel;
+    bool datedBackupName = false;
+    const QDate backupDate = QDate::currentDate();
     QObject::connect(&cancel, &QTimer::timeout, [&] {
         if (auto *setup = qobject_cast<StartupDialog *>(QApplication::activeModalWidget())) setup->reject();
-        if (auto *dialog = qobject_cast<QFileDialog *>(QApplication::activeModalWidget())) dialog->reject();
+        if (auto *dialog = qobject_cast<QFileDialog *>(QApplication::activeModalWidget())) {
+            if (dialog->acceptMode() == QFileDialog::AcceptSave && !dialog->selectedFiles().isEmpty()) {
+                const QString name = QFileInfo(dialog->selectedFiles().first()).fileName();
+                const QString prefix = QStringLiteral("btc-purchase-tracker-backup-");
+                const QDateTime stamp = QDateTime::fromString(name.mid(prefix.size(), 19), "yyyy-MM-dd_HH-mm-ss");
+                datedBackupName = name.startsWith(prefix) && name.endsWith(".zip")
+                    && name.size() == prefix.size() + 19 + 4 && stamp.isValid()
+                    && (stamp.date() == backupDate || stamp.date() == QDate::currentDate());
+            }
+            dialog->reject();
+        }
     });
     cancel.start(5);
     window.findChild<QAction *>("newArchiveAction")->trigger();
     window.findChild<QAction *>("openArchiveAction")->trigger();
+    require(QMetaObject::invokeMethod(&window, "backupDatabase", Qt::DirectConnection), "open full backup save dialog");
     cancel.stop();
+    require(datedBackupName, "backup save dialog suggests a filename with a valid date and time");
     require(table->rowCount() == 35 && settings.value("databaseFile").toString() == file, "cancel keeps active archive");
     QTimer invalid;
     QObject::connect(&invalid, &QTimer::timeout, [&] {
@@ -481,10 +515,11 @@ void numberAndDateLocalization(const QString &root) {
     AppFormatting::loadDateFormat(); require(AppFormatting::dateFormat() == AppFormatting::DateFormat::MonthFirst, "saved date preference reloads");
     {
         StartupDialog setup;
+        setup.showCreatePage();
         auto *choice = setup.findChild<QComboBox *>("startupDateFormat");
-        require(choice && choice->currentIndex() == 1, "welcome shows saved date preference");
+        require(choice && choice->currentIndex() == 1, "new archive shows saved date preference");
         choice->setCurrentIndex(2);
-        require(AppFormatting::dateFormat() == AppFormatting::DateFormat::Iso, "welcome changes date preference");
+        require(AppFormatting::dateFormat() == AppFormatting::DateFormat::Iso, "new archive changes date preference");
     }
     AppFormatting::setDateFormat(AppFormatting::DateFormat::DayFirst);
     AppLanguage::setCurrent(AppLanguage::Language::English);

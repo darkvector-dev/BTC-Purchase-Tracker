@@ -40,6 +40,11 @@ namespace {
 void require(bool condition, const char *description) {
     if (!condition) throw std::runtime_error(description);
 }
+void requireContains(const QString &actual, const QString &expected, const char *description) {
+    if (!actual.contains(expected))
+        throw std::runtime_error(QStringLiteral("%1 [Qt %2]: expected number '%3', actual '%4'")
+            .arg(QString::fromUtf8(description), QString::fromLatin1(qVersion()), expected, actual).toStdString());
+}
 QPushButton *button(QWidget *widget, const char *name) {
     auto *found = widget->findChild<QPushButton *>(name);
     require(found, name); return found;
@@ -319,7 +324,14 @@ void numberAndDateLocalization(const QString &root) {
         const bool en = AppLanguage::isEnglish();
         const QString satText = en ? "643,000" : "643.000";
         const QString btcText = en ? "0.00643000" : "0,00643000";
-        const QString amountText = en ? "1,234.56" : "1234,56";
+        // Qt's locale data changed four-digit Italian grouping between the
+        // Ubuntu 22.04 Qt 6.2 build and Qt 6.8. Both 1.234,56 and 1234,56 are
+        // valid when selected by the installed QLocale; compare to that public
+        // reference, independently of the application's formatting helpers.
+        const QLocale referenceLocale = en
+            ? QLocale(QLocale::English, QLocale::UnitedStates)
+            : QLocale(QLocale::Italian, QLocale::Italy);
+        const QString amountText = referenceLocale.toString(1234.56, 'f', 2);
         const QString priceText = en ? "192,000.00" : "192.000,00";
         require(AppFormatting::integer(643000) == satText, "language controls satoshi grouping");
         require(AppFormatting::btc(643000) == btcText, "BTC decimal separator and precision");
@@ -364,8 +376,8 @@ void numberAndDateLocalization(const QString &root) {
                 require(table->item(0, 4)->text() == satText, "table satoshi follows interface language");
                 require(window.findChild<QLabel *>("totalSatoshi")->text() == satText + " sats", "dashboard satoshi follows interface language");
                 require(table->item(0, 3)->text() == btcText && window.findChild<QLabel *>("totalBtc")->text() == btcText + " BTC", "BTC table and summary agree");
-                require(table->item(0, 2)->text().contains(amountText), "table fiat locale");
-                require(window.findChild<QLabel *>("totalFiat")->text().contains(amountText), "summary fiat locale");
+                requireContains(table->item(0, 2)->text(), amountText, "table fiat locale");
+                requireContains(window.findChild<QLabel *>("totalFiat")->text(), amountText, "summary fiat locale");
                 require(table->item(0, 5)->text().contains(priceText), "per-purchase BTC price locale");
                 require(window.findChild<QLabel *>("averageBtcPrice")->text().contains(priceText), "average BTC price locale");
                 const QString expectedDate = format == 0 ? "06/12/2025" : format == 1 ? "12/06/2025" : "2025-12-06";
@@ -502,6 +514,7 @@ void previews() {
 int main(int argc, char **argv) {
     QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
     QApplication app(argc, argv);
+    std::cout << "Qt version: " << qVersion() << '\n';
     QTemporaryDir root;
     QSettings::setDefaultFormat(QSettings::IniFormat);
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, root.filePath("settings"));

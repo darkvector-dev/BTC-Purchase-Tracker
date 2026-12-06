@@ -1,6 +1,8 @@
 #include "purchasedialog.h"
 #include "csvutils.h"
 #include "language.h"
+#include "formatting.h"
+#include "inputnumbers.h"
 
 #include <QDateEdit>
 #include <QFileDialog>
@@ -34,21 +36,21 @@ PurchaseDialog::PurchaseDialog(
 
     m_date = new QDateEdit(QDate::currentDate(), this);
     m_date->setCalendarPopup(true);
-    m_date->setDisplayFormat("dd/MM/yyyy");
+    m_date->setDisplayFormat(AppFormatting::datePattern());
     m_date->setToolTip(L(
-        "Date ammesse: dal 03/01/2009 (blocco genesi di Bitcoin) a oggi, inclusi.",
+        "Date ammesse: dal 3 gennaio 2009 (blocco genesi di Bitcoin) a oggi, inclusi.",
         "Allowed dates: from 3 January 2009 (Bitcoin's genesis block) through today, inclusive."
     ));
-    m_site = new QLineEdit(this);
-    m_amount = new QLineEdit(this);
+    m_site = new QLineEdit(this); m_site->setObjectName("purchaseSite");
+    m_amount = new QLineEdit(this); m_amount->setObjectName("purchaseAmount");
     m_amount->setPlaceholderText(
-        currency == AppCurrency::Currency::UsDollar
-            ? L("es. 250.00", "e.g. 250.00")
-            : L("es. 250,00", "e.g. 250.00")
+        L("es. ", "e.g. ") + AppFormatting::amount(25000)
     );
-    m_btc = new QLineEdit(this);
+    m_amount->setToolTip(L("Usa la virgola per i decimali (es. 25,50) e il punto per le migliaia (es. 1.234,56).",
+        "Use a decimal point (e.g. 25.50) and commas for thousands (e.g. 1,234.56)."));
+    m_btc = new QLineEdit(this); m_btc->setObjectName("purchaseBtc");
     m_btc->setPlaceholderText(L("es. 0,00234567", "e.g. 0.00234567"));
-    m_sats = new QLineEdit(this);
+    m_sats = new QLineEdit(this); m_sats->setObjectName("purchaseSats");
     m_sats->setPlaceholderText(L("es. 78489,696901", "e.g. 78489.696901"));
     m_txid = new QLineEdit(this);
     m_notes = new QPlainTextEdit(this);
@@ -64,8 +66,8 @@ PurchaseDialog::PurchaseDialog(
         m_purchase = *initial;
         m_date->setDate(initial->date);
         m_site->setText(initial->site);
-        m_amount->setText(AppCurrency::plainAmount(initial->euroCents, m_currency));
-        m_btc->setText(CsvUtils::satsToBtc(initial->sats));
+        m_amount->setText(AppFormatting::amount(initial->euroCents));
+        m_btc->setText(AppFormatting::btc(initial->sats, false));
         m_sats->setText(QString::number(initial->sats));
         m_txid->setText(initial->txid);
         m_notes->setPlainText(initial->notes);
@@ -152,38 +154,43 @@ PurchaseDialog::PurchaseDialog(
     // i setText() qui sotto non provocano quindi ricorsione.
     connect(m_btc, &QLineEdit::textEdited, this, [this](const QString &text) {
         qint64 sats;
-        if (CsvUtils::parseBtcToSats(text, &sats)) {
+        if (UserInput::btcToSats(text, &sats)) {
             m_sats->setText(QString::number(sats));
         }
     });
 
     connect(m_sats, &QLineEdit::textEdited, this, [this](const QString &text) {
         qint64 sats;
-        if (CsvUtils::parseSats(text, &sats)) {
-            m_btc->setText(CsvUtils::satsToBtc(sats));
+        if (UserInput::sats(text, &sats)) {
+            m_btc->setText(AppFormatting::btc(sats, false));
         }
     });
 
     // Quando si esce dal campo, normalizza anche il valore appena inserito.
     connect(m_btc, &QLineEdit::editingFinished, this, &PurchaseDialog::syncFromBtc);
     connect(m_sats, &QLineEdit::editingFinished, this, &PurchaseDialog::syncFromSats);
+    connect(m_amount, &QLineEdit::editingFinished, this, [this] {
+        qint64 cents;
+        if (UserInput::moneyCents(m_amount->text(), m_currency, &cents))
+            m_amount->setText(AppFormatting::amount(cents));
+    });
     connect(buttons, &QDialogButtonBox::accepted, this, &PurchaseDialog::validateAndAccept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
 }
 
 void PurchaseDialog::syncFromBtc() {
     qint64 sats;
-    if (CsvUtils::parseBtcToSats(m_btc->text(), &sats)) {
+    if (UserInput::btcToSats(m_btc->text(), &sats)) {
         m_sats->setText(QString::number(sats));
-        m_btc->setText(CsvUtils::satsToBtc(sats));
+        m_btc->setText(AppFormatting::btc(sats, false));
     }
 }
 
 void PurchaseDialog::syncFromSats() {
     qint64 sats;
-    if (CsvUtils::parseSats(m_sats->text(), &sats)) {
+    if (UserInput::sats(m_sats->text(), &sats)) {
         m_sats->setText(QString::number(sats));
-        m_btc->setText(CsvUtils::satsToBtc(sats));
+        m_btc->setText(AppFormatting::btc(sats, false));
     }
 }
 
@@ -201,7 +208,7 @@ void PurchaseDialog::validateAndAccept() {
         QMessageBox::warning(
             this,
             L("Data non valida", "Invalid date"),
-            L("La data deve essere compresa tra il 03/01/2009 (blocco genesi di Bitcoin) e oggi, inclusi.",
+            L("La data deve essere compresa tra il 3 gennaio 2009 (blocco genesi di Bitcoin) e oggi, inclusi.",
               "The date must be between 3 January 2009 (Bitcoin's genesis block) and today, inclusive.")
         );
         return;
@@ -216,7 +223,7 @@ void PurchaseDialog::validateAndAccept() {
         return;
     }
 
-    if (!CsvUtils::parseMoneyCents(m_amount->text(), m_currency, &p.euroCents)
+    if (!UserInput::moneyCents(m_amount->text(), m_currency, &p.euroCents)
         || p.euroCents <= 0) {
         QMessageBox::warning(
             this,
@@ -229,16 +236,23 @@ void PurchaseDialog::validateAndAccept() {
     }
 
     qint64 b=-1, s=-1;
-    const bool bOk = CsvUtils::parseBtcToSats(m_btc->text(), &b);
-    const bool sOk = CsvUtils::parseSats(m_sats->text(), &s);
+    const bool bOk = UserInput::btcToSats(m_btc->text(), &b);
+    const bool sOk = UserInput::sats(m_sats->text(), &s);
+
+    if (!m_btc->text().trimmed().isEmpty() && !bOk) {
+        QMessageBox::warning(this, L("BTC non validi", "Invalid BTC"),
+            L("Inserisci un valore BTC valido con al massimo 8 decimali.",
+              "Enter a valid BTC amount with at most 8 decimal places."));
+        return;
+    }
 
     if (!m_sats->text().trimmed().isEmpty() && !sOk) {
         QMessageBox::warning(
             this,
             L("Satoshi non validi", "Invalid satoshi"),
             L(
-                "Formato satoshi non riconosciuto. Puoi usare, per esempio, 78489,696901 oppure 3,622.323.",
-                "Satoshi format not recognized. You can use, for example, 78489.696901 or 3,622.323."
+                "Formato satoshi non riconosciuto. Usa la virgola per i decimali e il punto per le migliaia, per esempio 78.489,696901.",
+                "Satoshi format not recognized. Use a decimal point and commas for thousands, for example 78,489.696901."
             )
         );
         return;

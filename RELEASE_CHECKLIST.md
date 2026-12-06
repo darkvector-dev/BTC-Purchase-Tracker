@@ -1,5 +1,16 @@
 # Release 1.5.0
 
+- Run the IT/EN × EUR/USD × three-date-format UI regression matrix. Verify
+  satoshi in both the total card and table, fiat/BTC/price values, edit/save,
+  live language/date changes, search and PDF output.
+- Verify exact integer-cent/satoshi round trips and rejection of numeric overflow,
+  excess fiat/BTC decimals and invalid grouping. Check localized entry examples.
+- Compare manual and automatic CSV output: same columns, plain numeric values and
+  ISO dates in both. Import an old DD/MM/YYYY CSV while the UI is MM/DD/YYYY and
+  verify the date retains day-first meaning when reexported to ISO.
+- Confirm automatic CSV regeneration at archive open and after successful data
+  operations, with old rows also using ISO. Verify notes/screenshots and TOTALS.
+
 - On macOS, run btc-folder-picker-tests without the global
   AA_DontUseNativeDialogs override (the test intentionally leaves it unset).
   Verify the production folder picker has DontUseNativeDialog enabled.

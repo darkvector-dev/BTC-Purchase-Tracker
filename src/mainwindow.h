@@ -55,6 +55,7 @@ private:
     void buildUi();
     void applyLanguage();
     void changeLanguage(bool english);
+    void changeDateFormat(int format);
     void refresh();
     void updateSearchPlaceholder();
     void restoreUiState();
@@ -105,6 +106,8 @@ private:
     QMenu *m_databaseMenu{};
     QMenu *m_settingsMenu{};
     QMenu *m_languageMenu{};
+    QMenu *m_dateFormatMenu{};
+    QAction *m_dateDmyAction{}, *m_dateMdyAction{}, *m_dateIsoAction{};
     QMenu *m_themeMenu{};
     QAction *m_lightThemeAction{};
     QAction *m_darkThemeAction{};

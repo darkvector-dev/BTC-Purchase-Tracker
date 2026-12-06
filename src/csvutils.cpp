@@ -5,6 +5,7 @@
 #include <QDir>
 
 #include <QFile>
+#include <QSaveFile>
 #include <QLocale>
 #include <QMap>
 #include <QRegularExpression>
@@ -155,9 +156,12 @@ bool parseMoneyCents(QString s, AppCurrency::Currency currency, qint64 *out) {
         return false;
 
     bool ok = false;
-    const double val = s.toDouble(&ok);
-    if (!ok || val < 0.0) return false;
-    *out = qRound64(val * 100.0);
+    const auto parts = s.split('.');
+    const qint64 whole = parts.first().toLongLong(&ok);
+    if (!ok) return false;
+    const qint64 fraction = parts.size() == 2 ? parts[1].leftJustified(2, '0').toLongLong() : 0;
+    if (whole > (std::numeric_limits<qint64>::max() - fraction) / 100) return false;
+    *out = whole * 100 + fraction;
     return true;
 }
 
@@ -301,8 +305,7 @@ QString formatMoney(qint64 cents, AppCurrency::Currency currency) {
 }
 
 QString formatSats(qint64 sats) {
-    QLocale it(QLocale::Italian, QLocale::Italy);
-    return it.toString(sats);
+    return AppFormatting::integer(sats);
 }
 
 QString csvEscape(const QString &s, QChar delimiter) {
@@ -310,6 +313,51 @@ QString csvEscape(const QString &s, QChar delimiter) {
     const bool needs = out.contains(delimiter) || out.contains('"') || out.contains('\n') || out.contains('\r');
     out.replace("\"", "\"\"");
     return needs ? QString("\"%1\"").arg(out) : out;
+}
+
+bool writeFile(const QString &path, const QVector<Purchase> &rows,
+               AppCurrency::Currency currency, QString *error) {
+    if (error) error->clear();
+    qint64 totalAmount = 0, totalSats = 0;
+    for (const auto &p : rows) {
+        if (p.euroCents < 0 || p.sats < 0
+            || totalAmount > std::numeric_limits<qint64>::max() - p.euroCents
+            || totalSats > std::numeric_limits<qint64>::max() - p.sats) {
+            if (error) *error = L("Totali CSV fuori intervallo.", "CSV totals are out of range.");
+            return false;
+        }
+        totalAmount += p.euroCents; totalSats += p.sats;
+    }
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        if (error) *error = file.errorString(); return false;
+    }
+    QTextStream out(&file); out.setEncoding(QStringConverter::Utf8);
+    out.setLocale(QLocale::c());
+    out << QChar(0xFEFF);
+    const QChar delimiter = ';';
+    const bool usd = currency == AppCurrency::Currency::UsDollar;
+    out << L("Data", "Date") << delimiter << L("Sito / exchange", "Site / exchange") << delimiter
+        << (usd ? L("Dollari spesi (USD)", "USD spent") : L("Euro spesi", "Euro spent")) << delimiter
+        << "BTC;Satoshi;" << L("TX / ID transazione", "TX / Transaction ID") << delimiter
+        << L("Note", "Notes") << ";Screenshot\n";
+    auto fileBtc = [usd](qint64 sats) {
+        QString value = satsToBtc(sats);
+        if (!usd) value.replace('.', ',');
+        return value;
+    };
+    for (const auto &p : rows) {
+        out << p.date.toString(Qt::ISODate) << delimiter << csvEscape(p.site, delimiter) << delimiter
+            << AppCurrency::plainAmount(p.euroCents, currency) << delimiter << fileBtc(p.sats) << delimiter
+            << p.sats << delimiter << csvEscape(p.txid, delimiter) << delimiter
+            << csvEscape(p.notes, delimiter) << delimiter << csvEscape(p.screenshot, delimiter) << '\n';
+    }
+    out << '\n' << L("TOTALI", "TOTALS") << ";;" << AppCurrency::plainAmount(totalAmount, currency)
+        << delimiter << fileBtc(totalSats) << delimiter << totalSats << delimiter << '\n';
+    if (out.status() != QTextStream::Ok || !file.commit()) {
+        if (error) *error = file.errorString(); return false;
+    }
+    return true;
 }
 
 CsvImportResult importFile(const QString &path, const Database &db) {
@@ -428,8 +476,8 @@ CsvImportResult importFile(const QString &path, const Database &db) {
             rowErrors << L("data non valida", "invalid date");
         } else if (p.date < minimumPurchaseDate || p.date > maximumPurchaseDate) {
             rowErrors << L(
-                "data fuori intervallo (dal 03/01/2009 a oggi)",
-                "date outside the allowed range (03/01/2009 through today)"
+                "data fuori intervallo (dal 3 gennaio 2009 a oggi)",
+                "date outside the allowed range (3 January 2009 through today)"
             );
         }
         if (p.site.isEmpty()) rowErrors << L("sito/exchange mancante", "missing site/exchange");

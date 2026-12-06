@@ -39,6 +39,9 @@ add_executable(btc-purchase-tracker
     src/searchfilter.cpp
     src/searchfilter.h
     src/csvutils.cpp
+    src/inputnumbers.cpp
+    src/inputnumbers.h
+    src/formatting.h
     src/csvutils.h
     resources/resources.qrc
 )
@@ -59,6 +62,9 @@ if(BUILD_TESTING)
         src/searchfilter.cpp
         src/searchfilter.h
         src/csvutils.cpp
+    src/inputnumbers.cpp
+    src/inputnumbers.h
+    src/formatting.h
         src/csvutils.h
         src/language.h
         src/currency.h
@@ -73,6 +79,9 @@ if(BUILD_TESTING)
         src/attachments.cpp
         src/backup.cpp
         src/csvutils.cpp
+    src/inputnumbers.cpp
+    src/inputnumbers.h
+    src/formatting.h
         src/searchfilter.cpp
     )
     target_include_directories(btc-purchase-details-tests PRIVATE src)
@@ -84,6 +93,9 @@ if(BUILD_TESTING)
         src/purchasedialog.cpp
         src/purchasedialog.h
         src/csvutils.cpp
+    src/inputnumbers.cpp
+    src/inputnumbers.h
+    src/formatting.h
         src/database.cpp
         src/attachments.cpp
         src/attachments.h

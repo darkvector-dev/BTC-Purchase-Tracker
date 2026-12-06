@@ -2,6 +2,7 @@
 #include "diagnosticlog.h"
 #include "language.h"
 #include "theme.h"
+#include "formatting.h"
 
 #include <QApplication>
 #include <QIcon>
@@ -15,6 +16,7 @@ int main(int argc, char *argv[]) {
 
     AppTheme::initialize();
     AppLanguage::load();
+    AppFormatting::loadDateFormat();
     AppLanguage::installQtTranslations();
     DiagnosticLog::initialize();
     DiagnosticLog::info(AppLanguage::isEnglish()

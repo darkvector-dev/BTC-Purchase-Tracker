@@ -23,7 +23,10 @@ It is designed to work without accounts, cloud services or wallet connections: y
 - Remembered archives open directly. Missing archives return to welcome with guidance; cancelled or failed setup choices can be retried.
 - On macOS, all folder choices use the Qt directory picker, including archive creation, restore destinations and archive relocation.
 - Opening an existing file validates that it is a tracker archive before opening it. Unrelated or invalid files are rejected.
-- Database fields, integer precision, purchase-price calculation, CSV format and full-backup format are unchanged from 1.4.0.
+- Numbers throughout the interface and PDF follow the selected IT/EN language through QLocale, independently of archive currency.
+- Choose day-first, month-first or ISO dates in welcome or Settings → Date format. The preference is reversible and does not change stored dates.
+- Manual CSV exports and the automatic CSV copy now write ISO dates (**YYYY-MM-DD**). Legacy day-first CSVs remain importable; numeric CSV conventions and column order are retained.
+- Database fields, integer precision, purchase-price calculation and full-backup format are unchanged from 1.4.0.
 
 **Italiano**
 
@@ -36,7 +39,10 @@ It is designed to work without accounts, cloud services or wallet connections: y
 - L’ultimo archivio viene aperto direttamente. Se manca compare il benvenuto con una spiegazione; annullamenti ed errori nella configurazione permettono di riprovare.
 - Su macOS tutte le scelte di cartella usano il selettore Qt, compresi creazione archivio, destinazione del ripristino e spostamento dell’archivio.
 - L’apertura verifica che il file scelto sia un archivio del tracker prima di aprirlo. File non validi o di altri programmi vengono rifiutati.
-- Campi del database, precisione intera, calcolo del prezzo/BTC, formato CSV e formato dei backup completi restano quelli della 1.4.0.
+- I numeri nell’interfaccia e nei PDF seguono la lingua IT/EN scelta tramite QLocale, indipendentemente dalla valuta dell’archivio.
+- Scegli date giorno/mese, mese/giorno oppure ISO nel benvenuto o in Impostazioni → Formato data. La preferenza è modificabile e non cambia le date salvate.
+- CSV manuali e copia automatica usano ora date ISO (**AAAA-MM-GG**). I vecchi CSV giorno/mese restano importabili; convenzioni numeriche e ordine delle colonne vengono mantenuti.
+- Campi del database, precisione intera, calcolo del prezzo/BTC e formato dei backup completi restano quelli della 1.4.0.
 
 ## Changes in 1.4.0 / Novità della 1.4.0
 
@@ -122,7 +128,8 @@ e i file CSV esistenti restano compatibili.
 - Use the guided welcome screen to create, open or restore an archive
 - Accept the proposed local app-data folder or choose where a new archive is stored
 - Copy the active database and referenced screenshots to another folder while retaining the previous folder as a safety copy
-- Switch the interface between Italian and English
+- Switch the interface between Italian and English, including numeric display conventions
+- Choose day-first, month-first or ISO dates independently of interface language
 - Export a diagnostic log for troubleshooting
 - Optional project support through a Lightning BOLT12 Offer
 
@@ -141,7 +148,7 @@ The application stores its data locally in:
 
 ## First launch and archive management
 
-The welcome screen has a language selector, the original app icon, a link to
+The welcome screen has language and date-format selectors, the original app icon, a link to
 [GitHub](https://github.com/darkvector-dev/BTC-Purchase-Tracker), and the developer
 contact **darkvector.shimmy735@passfwd.com**.
 
@@ -184,7 +191,7 @@ initial paths start at their closest existing parent, without creating folders.
 The picker intentionally differs from the native macOS panel to avoid depending
 on that panel's integration in these modal flows. Native open/save **file** dialogs
 remain system dialogs and can use operating-system labels and appearance. Existing
-EUR/USD number-format conventions are retained independently of interface language.
+Displayed numbers follow the interface language. The EUR/USD numeric conventions of CSV files are retained independently; see the number/date and CSV sections below.
 
 Subsequent launches open the exact last archive directly, without displaying the
 welcome screen. Older folder-only settings remain supported. If the remembered
@@ -204,6 +211,115 @@ When creating a new database, BTC Purchase Tracker asks you to choose either **E
 The selected currency is permanently associated with that database and cannot be changed later. The application does **not** perform currency conversion.
 
 If you want to track purchases made in a different currency, use a separate database.
+
+## Number display, entry and date preferences
+
+Interface language, archive currency and date format are three separate choices.
+Changing language reformats existing values immediately; it never converts EUR to
+USD or changes purchase amounts. The database continues storing integer cents,
+integer satoshi and ISO dates. These display changes do not require a new schema.
+
+### Displayed numbers
+
+The selected interface language supplies the **QLocale** used by dashboard cards,
+fiat/BTC/satoshi/Price-BTC table cells, purchase-price tooltips and axis labels,
+monthly summaries, overlap menus and PDF reports. Numeric sorting still uses the
+underlying values. BTC keeps eight decimal places, calculated from integer satoshi.
+
+| Value | English interface | Italian interface |
+| --- | --- | --- |
+| 643000 satoshi | `643,000 sats` | `643.000 sats` |
+| 643000 satoshi expressed as BTC | `0.00643000 BTC` | `0,00643000 BTC` |
+| A price number, before its currency symbol | `69,206.84` | `69.206,84` |
+
+EUR or USD remains the archive's currency in both languages; the explicit symbol
+and its placement use that language's currency formatting. Grouping follows
+QLocale's rules, including locales that omit grouping for four-digit numbers.
+Copied dashboard values omit currency symbols and thousands separators; fiat and
+BTC decimals follow the selected language. Purchase entry/edit fields also use
+ungrouped, localized values to make the editable number clear.
+
+### Entering and searching numbers
+
+Use the selected language's decimal separator: a point in English and a comma in
+Italian. Valid thousands grouping in that language is accepted. Fiat allows at
+most two decimal places; BTC allows at most eight. Fractional satoshi are rounded
+half up to a whole satoshi, as in previous versions. BTC and satoshi remain
+synchronized, and invalid nonempty fields must be corrected before saving.
+
+Unambiguous pasted values remain convenient: for example, `25,50` in English and
+`25.50` in Italian both mean 25.50 units of the archive currency. Values containing
+both separators can be read when their grouping and decimal structure are valid.
+The selected language's decimal separator is never silently treated as grouping:
+`1.234` in English money input, or `1,234` in Italian money input, is rejected for
+having more than two decimals. For satoshi, that same decimal convention is used
+before whole-satoshi rounding. Malformed grouping, negative values, overflow and
+conflicting EUR/USD symbols are rejected.
+
+Search uses these same numeric conventions. Whole values and correctly grouped
+integers search satoshi; decimal values search BTC. Add `BTC` or `sats` to make the
+unit explicit. CSV import deliberately uses its separate historical parsing rules.
+
+### Choosing a date format
+
+Choose **Date format** in welcome (also when opening/restoring an archive), or
+later under **Settings → Date format**:
+
+| Choice | Example, 13 November 2026 |
+| --- | --- |
+| Day first — DD/MM/YYYY | `13/11/2026` |
+| Month first — MM/DD/YYYY | `11/13/2026` |
+| ISO — YYYY-MM-DD | `2026-11-13` |
+
+Day first remains the default for all interface languages, preserving the previous
+presentation until you choose otherwise. The preference is saved locally, can be
+changed at any time and applies to all opened archives independently of currency
+or language. It is not stored in the database or included in full backups; an app
+reset clears it. Tables, purchase date entry, chart dates, confirmations and PDF
+purchase/generated dates use the preference. Chart labels may abbreviate the year
+for day/month formats. Month-only summaries keep their month/year meaning.
+
+Date searches accept the chosen presentation and ISO dates. Full day/month dates
+are interpreted according to that preference, rather than trying both orders.
+For example, `06/12/2025` means 6 December in day-first view and 12 June in month-first
+view. The date itself is unchanged when you switch presentation. **This preference
+does not change how CSV dates are imported or exported.**
+
+### CSV dates and backward compatibility
+
+Starting with this 1.5.0 release, **both manual CSV export and the automatic CSV
+safety copy write dates as YYYY-MM-DD**, independent of display preferences.
+An old CSV row dated `06/12/2025` is still imported as **6 December 2025**; exporting
+that purchase again writes `2025-12-06`. There is no day/month swap or date conversion.
+The original import source is read, not rewritten by the import operation. The
+app's designated automatic CSV is intentionally regenerated in the new format.
+
+The automatic file is refreshed when an archive is opened and after successful
+add/edit/delete/import operations, including when opening a restored or relocated
+archive. Therefore **its dates can become ISO on the first launch of the updated
+version, even before adding a purchase**. All its purchase rows use ISO, including
+existing/imported rows. Changing language/date preference alone does not rewrite
+that file; its next regeneration uses the current header language and ISO dates.
+
+Other CSV conventions are retained: UTF-8 with BOM, semicolon separators, existing
+column order and IT/EN headers, raw integer sats, and no numeric thousands grouping.
+To preserve existing EUR/USD file conventions, decimals for **both fiat and BTC**
+remain comma for EUR files and point for USD files, regardless of UI language.
+Notes, quoted multiline text, screenshot references, nonempty-TXID duplicate checks
+and TOTALI/TOTALS summary handling are retained. The CSV has no new settings row or
+mandatory metadata. Full ZIP backups and SQLite file contents are unaffected by
+this CSV date-format change.
+
+| CSV archive currency | Fiat example | BTC example | Sats example | Date example |
+| --- | --- | --- | --- | --- |
+| EUR | `25,50` | `0,00643000` | `643000` | `2025-12-06` |
+| USD | `25.50` | `0.00643000` | `643000` | `2025-12-06` |
+
+The importer continues to accept the previously supported day-first slash/hyphen
+formats and ISO dates, independently of chosen language/date preference. It does
+not guess American month-first dates in arbitrary external CSVs: ambiguous old
+slash dates retain day-first meaning. For external month-first CSVs, use ISO dates
+before importing. Existing databases and old backup files do not need conversion.
 
 ## Data precision
 
@@ -253,9 +369,10 @@ limited to date, exchange, amount, BTC / satoshi, TX / transaction ID or notes.
 Search results immediately update the visible table, totals, average purchase
 price, monthly DCA average and charts. Press `Ctrl+F` on Windows/Linux or `Cmd+F` on macOS to focus the search field; clear the field to return to the complete view for the selected year.
 
-Dates can be searched using a complete date, month/year or year. Amount searches
-use the permanent EUR or USD currency of the active database. BTC values accept
-either decimal notation or whole satoshi values.
+Dates can be searched using the chosen complete date format, ISO, month/year or
+year. Amount searches use the permanent currency of the active database and the
+interface language's numeric conventions. BTC/satoshi searches accept localized
+numbers and explicit units; see the number/date preferences section.
 
 ## CSV import
 
@@ -307,7 +424,10 @@ BTC Purchase Tracker automatically maintains:
 
 in the same folder as the active SQLite database.
 
-The file is refreshed after relevant database operations, providing an additional human-readable copy of the purchase history.
+The file is refreshed when the archive opens and after successful purchase
+add/edit/delete/import operations. It uses ISO dates (YYYY-MM-DD), even when the
+interface uses a different date format. Existing rows are regenerated too; the
+first open of this version can therefore update this automatic file to ISO.
 
 This CSV includes purchase notes and relative screenshot references. It contains
 text only. Use **Full backup** to preserve both the database and its associated images.
@@ -402,6 +522,63 @@ Database files, CSVs, ZIP backups, notes and screenshots are stored without
 application-level encryption. Keep private order information in a location you
 control. Do not put wallet secrets or RoboSats recovery credentials into notes
 or screenshots. The diagnostic log excludes note text and screenshot contents.
+
+## Numeri, date e CSV — guida italiana
+
+Lingua, valuta e formato data sono indipendenti. La lingua scelta determina tramite
+QLocale la presentazione dei numeri in schede, tabella, grafici, riepilogo mensile
+e PDF. In inglese vedi **643,000 sats** e **0.00643000 BTC**; in italiano
+**643.000 sats** e **0,00643000 BTC**. I prezzi seguono lo stesso criterio, per
+esempio **69,206.84** oppure **69.206,84**, con il simbolo della valuta dell’archivio.
+QLocale applica anche le proprie regole sul raggruppamento dei numeri a quattro
+cifre. Non viene eseguita alcuna conversione EUR/USD. Ordinamento e calcoli usano
+i valori sottostanti; centesimi e satoshi restano interi e i BTC mantengono 8 decimali.
+Le copie rapide dei totali omettono simboli e migliaia, con decimali nella lingua scelta.
+
+Nei campi di inserimento/modifica usa virgola decimale in italiano e punto in
+inglese. Sono accettati raggruppamenti delle migliaia validi e incolla inequivocabili:
+**25,50** in inglese o **25.50** in italiano significano entrambi 25,50 unità di
+valuta. Se il separatore è quello decimale della lingua selezionata, non viene
+reinterpretato come migliaia: **1.234** in un importo inglese e **1,234** in un importo
+italiano vengono rifiutati perché hanno più di due decimali. I BTC ne ammettono al
+massimo otto. I sats frazionari sono arrotondati al satoshi intero più vicino, con
+metà arrotondate verso l’alto. Campi non validi, valuta discordante e valori fuori
+intervallo vengono segnalati; BTC e sats devono essere coerenti. La ricerca usa le
+stesse convenzioni e permette i suffissi **BTC** e **sats**.
+
+Il selettore **Formato data** è disponibile nel benvenuto, anche aprendo o
+ripristinando un archivio, e in **Impostazioni → Formato data**:
+
+- **GG/MM/AAAA**: `13/11/2026` (predefinito, come nelle versioni precedenti).
+- **MM/GG/AAAA**: `11/13/2026`.
+- **ISO**: `2026-11-13`.
+
+La preferenza è modificabile, salvata sul computer e applicata agli archivi aperti.
+Non è una proprietà immutabile del database e non viene inclusa nel backup ZIP;
+il reset dell’app la cancella. Cambia date in tabella, inserimento, grafici, conferme
+e PDF, senza modificare la data registrata. La ricerca accetta il formato scelto e
+ISO; una data completa giorno/mese non viene provata anche nell’ordine opposto.
+
+**CSV manuale e copia automatica ora esportano sempre date ISO, AAAA-MM-GG.**
+Un vecchio CSV con **06/12/2025** continua a indicare **6 dicembre 2025**, anche se
+nell’interfaccia scegli mese/giorno. Riesportando quella riga ottieni **2025-12-06**.
+Il file sorgente non viene riscritto dall’importazione. Il file automatico del
+programma viene invece rigenerato, con tutte le righe nel nuovo formato, già
+all’apertura dell’archivio e dopo aggiunte, modifiche, eliminazioni e importazioni
+riuscite. Può quindi passare a ISO al primo avvio aggiornato, senza attendere un
+nuovo acquisto. Cambiare soltanto lingua o formato data non lo rigenera subito.
+
+I CSV mantengono separatore **;**, UTF-8 con BOM, colonne e intestazioni IT/EN già
+previste, sats interi senza migliaia e convenzioni decimali basate sulla valuta:
+**EUR → 25,50 e 0,00643000 BTC; USD → 25.50 e 0.00643000 BTC**, indipendentemente
+dalla lingua dell’interfaccia. Note su più righe, virgolette, riferimenti screenshot,
+duplicati TX/ID e riga TOTALI/TOTALS conservano la gestione precedente. Non servono
+nuove righe di impostazioni nel CSV, conversioni dei database o nuovi backup ZIP.
+
+Restano importabili i precedenti formati data giorno/mese e ISO. Non si tenta di
+indovinare mese/giorno nei CSV esterni: le vecchie date con slash restano giorno/mese;
+per file esterni americani usa date ISO prima di importarli. Per trasferire anche le
+immagini rimangono valide le istruzioni su **Allegati** e backup completo qui sotto.
 
 ## Note, screenshot e backup — guida italiana
 

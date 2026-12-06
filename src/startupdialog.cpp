@@ -2,6 +2,7 @@
 #include "language.h"
 #include "theme.h"
 #include "folderpicker.h"
+#include "formatting.h"
 
 #include <QComboBox>
 #include <QDesktopServices>
@@ -61,6 +62,18 @@ StartupDialog::StartupDialog(QWidget *parent, bool missingArchive) : QDialog(par
     m_languageLabel->setBuddy(m_language);
     header->addWidget(m_language);
     outer->addLayout(header);
+
+    auto *dateRow = new QHBoxLayout;
+    dateRow->setContentsMargins(30, 0, 30, 4);
+    m_dateFormatLabel = new QLabel(this);
+    dateRow->addWidget(m_dateFormatLabel);
+    m_dateFormat = new QComboBox(this);
+    m_dateFormat->setObjectName("startupDateFormat");
+    for (int i = 0; i < 3; ++i) m_dateFormat->addItem(QString(), i);
+    m_dateFormat->setCurrentIndex(static_cast<int>(AppFormatting::dateFormat()));
+    m_dateFormatLabel->setBuddy(m_dateFormat);
+    dateRow->addWidget(m_dateFormat, 1);
+    outer->addLayout(dateRow);
 
     auto *scroll = new QScrollArea(this);
     scroll->setWidgetResizable(true);
@@ -202,6 +215,10 @@ StartupDialog::StartupDialog(QWidget *parent, bool missingArchive) : QDialog(par
         AppLanguage::setCurrent(index == 1 ? AppLanguage::Language::English : AppLanguage::Language::Italian);
         applyLanguage(); emit languageChanged();
     });
+    connect(m_dateFormat, &QComboBox::currentIndexChanged, this, [this](int index) {
+        AppFormatting::setDateFormat(static_cast<AppFormatting::DateFormat>(index));
+        emit dateFormatChanged();
+    });
     applyLanguage();
 }
 
@@ -224,6 +241,11 @@ void StartupDialog::createArchive() {
 void StartupDialog::applyLanguage() {
     setLocale(AppLanguage::locale());
     m_languageLabel->setText(L("Lingua", "Language"));
+    m_dateFormatLabel->setText(L("Formato data", "Date format"));
+    for (int i = 0; i < 3; ++i)
+        m_dateFormat->setItemText(i, AppFormatting::dateFormatLabel(static_cast<AppFormatting::DateFormat>(i)));
+    m_dateFormat->setToolTip(L("Preferenza modificabile nelle Impostazioni. I CSV vengono esportati con date ISO (AAAA-MM-GG).",
+        "You can change this preference in Settings. CSV exports always use ISO dates (YYYY-MM-DD)."));
     m_welcome->setText(L("Benvenuto", "Welcome"));
     m_subtitle->setText(L("Il tuo registro personale degli acquisti Bitcoin.", "Your personal record of Bitcoin purchases."));
     const QString linkColor = palette().color(QPalette::Link).name();

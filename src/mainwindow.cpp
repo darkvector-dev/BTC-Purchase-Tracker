@@ -344,7 +344,7 @@ protected:
             if (sameDayIndexes.size() == 1) {
                 const int index = sameDayIndexes.first();
                 infoLines.append(
-                    hoveredDate.toString("dd/MM/yyyy")
+                    AppFormatting::date(hoveredDate)
                     + "   "
                     + AppCurrency::formatMoney(m_points[index].amountCents, m_currency)
                     + "   "
@@ -352,7 +352,7 @@ protected:
                     + "/BTC"
                 );
             } else {
-                infoLines.append(hoveredDate.toString("dd/MM/yyyy"));
+                infoLines.append(AppFormatting::date(hoveredDate));
 
                 for (const int index : sameDayIndexes) {
                     infoLines.append(
@@ -409,8 +409,8 @@ protected:
 
         // Date: prima, centrale (se utile), ultima.
         painter.setPen(mutedColor);
-        const QString firstLabel = m_points.first().date.toString("dd/MM/yy");
-        const QString lastLabel = m_points.last().date.toString("dd/MM/yy");
+        const QString firstLabel = AppFormatting::date(m_points.first().date, true);
+        const QString lastLabel = AppFormatting::date(m_points.last().date, true);
 
         painter.drawText(
             QRectF(plot.left(), plot.bottom() + 8, 90, 20),
@@ -423,7 +423,7 @@ protected:
             painter.drawText(
                 QRectF(plot.center().x() - 50, plot.bottom() + 8, 100, 20),
                 Qt::AlignCenter,
-                m_points[middle].date.toString("dd/MM/yy")
+                AppFormatting::date(m_points[middle].date, true)
             );
         }
 
@@ -473,9 +473,9 @@ protected:
             for (int index : candidates) {
                 const auto &p = m_points[index];
                 auto *action = menu.addAction(QStringLiteral("%1 · %2 · %3 · %4 sats · #%5")
-                    .arg(p.date.toString("dd/MM/yyyy"), p.site,
+                    .arg(AppFormatting::date(p.date), p.site,
                          AppCurrency::formatMoney(p.amountCents, m_currency),
-                         QString::number(p.sats), QString::number(p.purchaseId)));
+                         AppFormatting::integer(p.sats), AppFormatting::integer(p.purchaseId, false)));
                 action->setData(p.purchaseId);
             }
             if (auto *action = menu.exec(event->globalPosition().toPoint()))
@@ -663,74 +663,9 @@ QString htmlEscape(QString s) { return s.toHtmlEscaped(); }
 bool writeAutomaticCsvBackup(const Database &db, QString *error = nullptr) {
     QString queryError;
     const auto rows = db.purchases(&queryError);
-    if (!queryError.isEmpty()) {
-        if (error) *error = queryError;
-        return false;
-    }
-
-    const auto [amountCents, sats] = db.totals(&queryError);
-    if (!queryError.isEmpty()) {
-        if (error) *error = queryError;
-        return false;
-    }
-
-    const QString path =
-        QFileInfo(db.filePath()).absoluteDir().filePath(kAutoCsvName);
-
-    // QSaveFile scrive prima su un file temporaneo e sostituisce il CSV
-    // precedente solo dopo una scrittura completata con successo.
-    QSaveFile file(path);
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
-        if (error) *error = file.errorString();
-        return false;
-    }
-
-    QTextStream out(&file);
-    out.setEncoding(QStringConverter::Utf8);
-    out << QChar(0xFEFF);
-
-    const QChar delimiter = ';';
-    const bool usd = db.currency() == AppCurrency::Currency::UsDollar;
-    const QString amountHeader = usd
-        ? L("Dollari spesi (USD)", "USD spent")
-        : L("Euro spesi", "Euro spent");
-
-    out << L("Data", "Date") << delimiter
-        << L("Sito / exchange", "Site / exchange") << delimiter
-        << amountHeader << delimiter
-        << "BTC" << delimiter
-        << "Satoshi" << delimiter
-        << L("TX / ID transazione", "TX / Transaction ID") << delimiter
-        << L("Note", "Notes") << delimiter << "Screenshot" << "\n";
-
-    for (const auto &p : rows) {
-        QString btc = CsvUtils::satsToBtc(p.sats);
-        if (!usd) btc.replace('.', ',');
-
-        out << p.date.toString("dd/MM/yyyy") << delimiter
-            << CsvUtils::csvEscape(p.site, delimiter) << delimiter
-            << AppCurrency::plainAmount(p.euroCents, db.currency()) << delimiter
-            << btc << delimiter
-            << p.sats << delimiter
-            << CsvUtils::csvEscape(p.txid, delimiter) << delimiter
-            << CsvUtils::csvEscape(p.notes, delimiter) << delimiter
-            << CsvUtils::csvEscape(p.screenshot, delimiter) << "\n";
-    }
-
-    QString totalBtc = CsvUtils::satsToBtc(sats);
-    if (!usd) totalBtc.replace('.', ',');
-
-    out << "\n" << L("TOTALI", "TOTALS") << ";;"
-        << AppCurrency::plainAmount(amountCents, db.currency()) << delimiter
-        << totalBtc << delimiter
-        << sats << delimiter << "\n";
-
-    if (!file.commit()) {
-        if (error) *error = file.errorString();
-        return false;
-    }
-
-    return true;
+    if (!queryError.isEmpty()) { if (error) *error = queryError; return false; }
+    return CsvUtils::writeFile(QFileInfo(db.filePath()).absoluteDir().filePath(kAutoCsvName),
+                               rows, db.currency(), error);
 }
 
 class ClickableValueLabel : public QLabel {
@@ -778,6 +713,7 @@ private:
 }
 
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
+    AppFormatting::loadDateFormat();
     setWindowTitle("BTC Purchase Tracker");
     resize(1220, 880);
     buildUi();
@@ -842,6 +778,10 @@ bool MainWindow::initializeDatabase() {
 bool MainWindow::runStartup(bool missingArchive, bool createPage) {
     StartupDialog setup(this, missingArchive);
     connect(&setup, &StartupDialog::languageChanged, this, [this] {
+        applyLanguage();
+        if (!m_db.filePath().isEmpty()) refresh();
+    });
+    connect(&setup, &StartupDialog::dateFormatChanged, this, [this] {
         applyLanguage();
         if (!m_db.filePath().isEmpty()) refresh();
     });
@@ -1040,6 +980,10 @@ void MainWindow::buildUi() {
     makeCard(&m_cardSatsCaption, &m_totalSats);
     makeCard(&m_cardAverageCaption, &m_averagePrice);
     makeCard(&m_cardMonthlyAverageCaption, &m_monthlyAverage);
+    m_totalEuro->setObjectName("totalFiat");
+    m_totalBtc->setObjectName("totalBtc");
+    m_averagePrice->setObjectName("averageBtcPrice");
+    m_monthlyAverage->setObjectName("monthlyDcaAverage");
     outer->addLayout(cards);
 
     auto *filterRow = new QHBoxLayout;
@@ -1173,6 +1117,20 @@ void MainWindow::buildUi() {
     m_englishAction = m_languageMenu->addAction("English");
     m_italianAction->setCheckable(true);
     m_englishAction->setCheckable(true);
+
+    m_dateFormatMenu = m_settingsMenu->addMenu(QString());
+    auto *dateGroup = new QActionGroup(this);
+    dateGroup->setExclusive(true);
+    m_dateDmyAction = m_dateFormatMenu->addAction(QString());
+    m_dateMdyAction = m_dateFormatMenu->addAction(QString());
+    m_dateIsoAction = m_dateFormatMenu->addAction(QString());
+    int dateIndex = 0;
+    for (auto *action : {m_dateDmyAction, m_dateMdyAction, m_dateIsoAction}) {
+        const int index = dateIndex++;
+        action->setObjectName(QStringLiteral("dateFormat%1").arg(index));
+        action->setCheckable(true); dateGroup->addAction(action);
+        connect(action, &QAction::triggered, this, [this, index] { changeDateFormat(index); });
+    }
 
     m_themeMenu = m_settingsMenu->addMenu(QString());
     m_lightThemeAction = m_themeMenu->addAction(QString());
@@ -1369,6 +1327,13 @@ void MainWindow::applyLanguage() {
     m_changeFolderAction->setText(L("Cambia cartella…", "Change folder…"));
 
     m_settingsMenu->setTitle(L("Impostazioni", "Settings"));
+    m_dateFormatMenu->setTitle(L("Formato data", "Date format"));
+    int dateIndex = 0;
+    for (auto *action : {m_dateDmyAction, m_dateMdyAction, m_dateIsoAction}) {
+        const auto format = static_cast<AppFormatting::DateFormat>(dateIndex++);
+        action->setText(AppFormatting::dateFormatLabel(format));
+        action->setChecked(AppFormatting::dateFormat() == format);
+    }
     m_themeMenu->setTitle(L("Tema", "Theme"));
     m_lightThemeAction->setText(L("Chiaro", "Light"));
     m_darkThemeAction->setText(L("Scuro", "Dark"));
@@ -1400,10 +1365,8 @@ void MainWindow::updateSearchPlaceholder() {
 
     switch (field) {
     case PurchaseSearch::Field::Date:
-        m_searchField->setPlaceholderText(L(
-            "es. 15/09/2026, 09/2026",
-            "e.g. 15/09/2026, 09/2026"
-        ));
+        m_searchField->setPlaceholderText(L("es. ", "e.g. ")
+            + AppFormatting::date(QDate(2026, 9, 15)) + ", 2026-09-15");
         break;
     case PurchaseSearch::Field::Site:
         m_searchField->setPlaceholderText(L(
@@ -1412,11 +1375,7 @@ void MainWindow::updateSearchPlaceholder() {
         ));
         break;
     case PurchaseSearch::Field::Amount:
-        m_searchField->setPlaceholderText(
-            m_db.currency() == AppCurrency::Currency::UsDollar
-                ? L("es. 100 oppure 100.00", "e.g. 100 or 100.00")
-                : L("es. 100 oppure 100,00", "e.g. 100 or 100.00")
-        );
+        m_searchField->setPlaceholderText(L("es. 100 oppure ", "e.g. 100 or ") + AppFormatting::amount(10000));
         break;
     case PurchaseSearch::Field::Bitcoin:
         m_searchField->setPlaceholderText(L(
@@ -1456,6 +1415,12 @@ void MainWindow::changeLanguage(bool english) {
     DiagnosticLog::info(english
         ? QStringLiteral("Interface language changed: EN")
         : QStringLiteral("Interface language changed: IT"));
+    applyLanguage();
+    refresh();
+}
+
+void MainWindow::changeDateFormat(int format) {
+    AppFormatting::setDateFormat(static_cast<AppFormatting::DateFormat>(format));
     applyLanguage();
     refresh();
 }
@@ -1849,15 +1814,15 @@ void MainWindow::refresh() {
         if (AppLanguage::isEnglish())
             return count == 1
                 ? QStringLiteral("1 purchase")
-                : QString("%1 purchases").arg(count);
+                : QString("%1 purchases").arg(AppFormatting::integer(count));
         return count == 1
             ? QStringLiteral("1 acquisto")
-            : QString("%1 acquisti").arg(count);
+            : QString("%1 acquisti").arg(AppFormatting::integer(count));
     };
     m_resultsLabel->setText(searchActive
         ? (AppLanguage::isEnglish()
-            ? QString("%1 of %2").arg(rows.size()).arg(purchaseCountText(purchasesInSelectedYear))
-            : QString("%1 di %2").arg(rows.size()).arg(purchaseCountText(purchasesInSelectedYear)))
+            ? QString("%1 of %2").arg(AppFormatting::integer(rows.size())).arg(purchaseCountText(purchasesInSelectedYear))
+            : QString("%1 di %2").arg(AppFormatting::integer(rows.size())).arg(purchaseCountText(purchasesInSelectedYear)))
         : purchaseCountText(rows.size()));
 
     m_table->setSortingEnabled(false);
@@ -1889,11 +1854,11 @@ void MainWindow::refresh() {
             m_table->setItem(r, c, item);
         };
 
-        setSortable(0, p.date.toString("dd/MM/yyyy"), p.date.toJulianDay());
+        setSortable(0, AppFormatting::date(p.date), p.date.toJulianDay());
         set(1, p.site);
         setSortable(2, CsvUtils::formatMoney(p.euroCents, m_db.currency()), p.euroCents);
-        setSortable(3, CsvUtils::satsToBtc(p.sats), p.sats);
-        setSortable(4, CsvUtils::formatSats(p.sats), p.sats);
+        setSortable(3, AppFormatting::btc(p.sats), p.sats);
+        setSortable(4, AppFormatting::integer(p.sats), p.sats);
         if (p.euroCents > 0 && p.sats > 0) {
             // Calcola il valore una volta sola per la tabella e per il grafico.
             const double price = static_cast<double>(
@@ -1925,8 +1890,9 @@ void MainWindow::refresh() {
     m_table->setSortingEnabled(true);
 
     m_totalEuro->setText(CsvUtils::formatMoney(amountCents, m_db.currency()));
-    m_totalBtc->setText(CsvUtils::satsToBtc(sats) + " BTC");
-    m_totalSats->setText(CsvUtils::formatSats(sats) + " sats");
+    m_totalBtc->setText(AppFormatting::btc(sats) + " BTC");
+    m_totalSats->setText(AppFormatting::integer(sats) + " sats");
+    m_totalSats->setObjectName("totalSatoshi");
 
     const MonthlySummary monthlySummary = MonthlyStats::calculate(
         rows,
@@ -1938,7 +1904,7 @@ void MainWindow::refresh() {
         );
         m_monthlyAverage->setProperty(
             "clipboardValue",
-            AppCurrency::plainAmount(monthlySummary.averageCents, m_db.currency())
+            AppFormatting::amount(monthlySummary.averageCents)
         );
     } else {
         m_monthlyAverage->setText("—");
@@ -1961,9 +1927,7 @@ void MainWindow::refresh() {
             AppCurrency::formatMajor(averageFiatPerBtc, m_db.currency(), 2)
         );
 
-        QString averageClipboard = QString::number(averageFiatPerBtc, 'f', 2);
-        if (m_db.currency() == AppCurrency::Currency::Euro)
-            averageClipboard.replace('.', ',');
+        const QString averageClipboard = AppFormatting::decimal(averageFiatPerBtc, 2, false);
         m_averagePrice->setProperty("clipboardValue", averageClipboard);
     } else {
         m_averagePrice->setText("—");
@@ -1976,11 +1940,11 @@ void MainWindow::refresh() {
     // Valori puliti copiati negli appunti al clic sui totali.
     m_totalEuro->setProperty(
         "clipboardValue",
-        AppCurrency::plainAmount(amountCents, m_db.currency())
+        AppFormatting::amount(amountCents)
     );
     m_totalBtc->setProperty(
         "clipboardValue",
-        CsvUtils::satsToBtc(sats)
+        AppFormatting::btc(sats, false)
     );
     m_totalSats->setProperty(
         "clipboardValue",
@@ -2126,8 +2090,8 @@ void MainWindow::deletePurchase() {
     }
 
     const QString question = AppLanguage::isEnglish()
-        ? QString("Delete the purchase from %1 on %2?").arg(p.date.toString("dd/MM/yyyy"), p.site)
-        : QString("Eliminare l'acquisto del %1 su %2?").arg(p.date.toString("dd/MM/yyyy"), p.site);
+        ? QString("Delete the purchase from %1 on %2?").arg(AppFormatting::date(p.date), p.site)
+        : QString("Eliminare l'acquisto del %1 su %2?").arg(AppFormatting::date(p.date), p.site);
 
     if (QMessageBox::question(
             this,
@@ -2327,57 +2291,11 @@ void MainWindow::exportCsv() {
     );
     if (path.isEmpty()) return;
 
-    QSaveFile f(path.endsWith(".csv", Qt::CaseInsensitive) ? path : path + ".csv");
-    if (!f.open(QIODevice::WriteOnly | QIODevice::Text)) {
-        DiagnosticLog::error(QStringLiteral("CSV export could not open destination: %1").arg(f.errorString()));
-        QMessageBox::critical(this, L("Errore", "Error"), f.errorString());
-        return;
-    }
-
-    QTextStream out(&f);
-    out.setEncoding(QStringConverter::Utf8);
-    out << QChar(0xFEFF);
-    const QChar d=';';
-
-    const bool usd = m_db.currency() == AppCurrency::Currency::UsDollar;
-    const QString amountHeader = usd
-        ? L("Dollari spesi (USD)", "USD spent")
-        : L("Euro spesi", "Euro spent");
-
-    out << L("Data", "Date") << d
-        << L("Sito / exchange", "Site / exchange") << d
-        << amountHeader << d
-        << "BTC" << d
-        << "Satoshi" << d
-        << L("TX / ID transazione", "TX / Transaction ID") << d
-        << L("Note", "Notes") << d << "Screenshot" << "\n";
-
-    for (const auto &p : rows) {
-        QString btc = CsvUtils::satsToBtc(p.sats);
-        if (!usd) btc.replace('.', ',');
-
-        out << p.date.toString("dd/MM/yyyy") << d
-            << CsvUtils::csvEscape(p.site,d) << d
-            << AppCurrency::plainAmount(p.euroCents, m_db.currency()) << d
-            << btc << d
-            << p.sats << d
-            << CsvUtils::csvEscape(p.txid,d) << d
-            << CsvUtils::csvEscape(p.notes,d) << d
-            << CsvUtils::csvEscape(p.screenshot,d) << "\n";
-    }
-
-    const auto [amountCents,sats]=m_db.totals();
-    QString totalBtc = CsvUtils::satsToBtc(sats);
-    if (!usd) totalBtc.replace('.', ',');
-
-    out << "\n" << L("TOTALI", "TOTALS") << ";;"
-        << AppCurrency::plainAmount(amountCents, m_db.currency()) << d
-        << totalBtc << d
-        << sats << d << "\n";
-
-    if (!f.commit()) {
-        DiagnosticLog::error(QStringLiteral("CSV export commit failed: %1").arg(f.errorString()));
-        QMessageBox::critical(this, L("Errore", "Error"), f.errorString());
+    QString error;
+    if (!CsvUtils::writeFile(path.endsWith(".csv", Qt::CaseInsensitive) ? path : path + ".csv",
+                             rows, m_db.currency(), &error)) {
+        DiagnosticLog::error(QStringLiteral("CSV export failed: %1").arg(error));
+        QMessageBox::critical(this, L("Errore", "Error"), error);
         return;
     }
 
@@ -2440,9 +2358,9 @@ void MainWindow::exportPdf() {
                 : L("Totale euro spesi", "Total euro spent"),
             htmlEscape(CsvUtils::formatMoney(amountCents, m_db.currency())),
             L("Totale BTC", "Total BTC"),
-            CsvUtils::satsToBtc(sats),
+            AppFormatting::btc(sats),
             L("Totale satoshi", "Total satoshi"),
-            htmlEscape(CsvUtils::formatSats(sats))
+            htmlEscape(AppFormatting::integer(sats))
         );
 
     html += QString("<table><tr><th>%1</th><th>%2</th><th>%3</th><th>BTC</th><th>Satoshi</th><th>%4</th></tr>")
@@ -2456,11 +2374,11 @@ void MainWindow::exportPdf() {
     for (const auto &p : rows) {
         html += QString("<tr><td>%1</td><td>%2</td><td class='num'>%3</td><td class='num'>%4</td><td class='num'>%5</td><td>%6</td></tr>")
             .arg(
-                p.date.toString("dd/MM/yyyy"),
+                AppFormatting::date(p.date),
                 htmlEscape(p.site),
                 htmlEscape(CsvUtils::formatMoney(p.euroCents, m_db.currency())),
-                CsvUtils::satsToBtc(p.sats),
-                htmlEscape(CsvUtils::formatSats(p.sats)),
+                AppFormatting::btc(p.sats),
+                htmlEscape(AppFormatting::integer(p.sats)),
                 htmlEscape(p.txid)
             );
         if (!p.notes.isEmpty())
@@ -2475,7 +2393,7 @@ void MainWindow::exportPdf() {
     html += QString("<p>%1 %2</p></body></html>")
         .arg(
             L("Generato il", "Generated on"),
-            QDateTime::currentDateTime().toString("dd/MM/yyyy HH:mm")
+            AppFormatting::date(QDate::currentDate()) + QTime::currentTime().toString(" HH:mm")
         );
 
     QTextDocument doc;

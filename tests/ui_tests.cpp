@@ -4,6 +4,10 @@
 #include "theme.h"
 #include "backup.h"
 #include "attachments.h"
+#include "formatting.h"
+#include "inputnumbers.h"
+#include "purchasedialog.h"
+#include "csvutils.h"
 
 #include <QApplication>
 #include <QAbstractButton>
@@ -11,6 +15,7 @@
 #include <QComboBox>
 #include <QCryptographicHash>
 #include <QDir>
+#include <QDateEdit>
 #include <QFile>
 #include <QFileDialog>
 #include <QHeaderView>
@@ -28,6 +33,7 @@
 #include <QTemporaryDir>
 #include <QTimer>
 #include <iostream>
+#include <limits>
 #include <stdexcept>
 
 namespace {
@@ -300,6 +306,179 @@ void chartSelection(const QString &file, const QString &invalidFile) {
     std::cout << "chart selection passed\n";
 }
 
+QByteArray readBytes(const QString &path) {
+    QFile file(path); require(file.open(QIODevice::ReadOnly), "read exported file");
+    return file.readAll();
+}
+
+void numberAndDateLocalization(const QString &root) {
+    QSettings settings("BTCPurchaseTracker", "BTCPurchaseTracker");
+    const QDate date(2025, 12, 6);
+    for (auto language : {AppLanguage::Language::Italian, AppLanguage::Language::English}) {
+        AppLanguage::setCurrent(language);
+        const bool en = AppLanguage::isEnglish();
+        const QString satText = en ? "643,000" : "643.000";
+        const QString btcText = en ? "0.00643000" : "0,00643000";
+        const QString amountText = en ? "1,234.56" : "1234,56";
+        const QString priceText = en ? "192,000.00" : "192.000,00";
+        require(AppFormatting::integer(643000) == satText, "language controls satoshi grouping");
+        require(AppFormatting::btc(643000) == btcText, "BTC decimal separator and precision");
+        require(AppFormatting::btc(1234500000000LL) == (en ? "12,345.00000000" : "12.345,00000000"), "group large displayed BTC exactly");
+        qint64 parsed = 0;
+        require(UserInput::sats(satText, &parsed) && parsed == 643000, "parse displayed satoshi");
+        require(UserInput::sats(en ? "1,234.500" : "1.234,500", &parsed) && parsed == 1235, "fractional sats round half up");
+        require(UserInput::sats(en ? "1.234" : "1,234", &parsed) && parsed == 1, "UI decimal is not guessed as thousands");
+        require(UserInput::btcToSats(btcText, &parsed) && parsed == 643000, "parse displayed BTC");
+        require(UserInput::btcToSats(en ? "0,001" : "0.001", &parsed) && parsed == 100000, "zero-prefixed alternate BTC decimal is not thousands");
+        require(!UserInput::btcToSats(en ? "001,234" : "001.234", &parsed), "reject malformed ambiguous zero-prefixed grouping");
+        require(!UserInput::btcToSats(en ? "0.000000001" : "0,000000001", &parsed), "reject sub-satoshi BTC");
+        const qint64 maximum = std::numeric_limits<qint64>::max();
+        require(UserInput::btcToSats(AppFormatting::btc(maximum, false), &parsed) && parsed == maximum, "BTC exact at integer limit");
+        for (auto currency : {AppCurrency::Currency::Euro, AppCurrency::Currency::UsDollar}) {
+            const QString pair = QStringLiteral("%1-%2").arg(en ? "en" : "it", AppCurrency::code(currency));
+            const QString folder = QDir(root).filePath("localization-" + pair); require(QDir().mkpath(folder), "create localization fixture");
+            const QString file = QDir(folder).filePath("btc-purchase-tracker.sqlite");
+            Purchase record; record.date = date; record.site = "Locale Exchange";
+            record.euroCents = 123456; record.sats = 643000; record.txid = "locale-purchase";
+            record.notes = "Order with; quotes \"and\"\nmultiple lines";
+            {
+                Database db; require(db.open(file) && db.setCurrency(currency) && db.addPurchase(record), "create localization database");
+            }
+            require(UserInput::moneyCents(amountText, currency, &parsed) && parsed == 123456, "parse displayed amount regardless of currency");
+            require(UserInput::moneyCents(en ? "25,50" : "25.50", currency, &parsed) && parsed == 2550, "accept unambiguous alternative decimal");
+            require(!UserInput::moneyCents(en ? "1.234" : "1,234", currency, &parsed), "reject excessive money decimals instead of guessing thousands");
+            require(!UserInput::moneyCents("12,34,567", currency, &parsed), "reject malformed grouping");
+            require(!UserInput::moneyCents("1 2", currency, &parsed), "reject arbitrary spaces in money");
+            require(UserInput::moneyCents("1 234,56", currency, &parsed) && parsed == 123456, "accept properly grouped space-separated paste");
+            require(!UserInput::moneyCents(currency == AppCurrency::Currency::Euro ? "$25.50" : "25,50 EUR", currency, &parsed), "reject conflicting currency");
+            require(UserInput::moneyCents(AppFormatting::amount(maximum), currency, &parsed) && parsed == maximum, "money input preserves exact integer limit");
+            require(CsvUtils::parseMoneyCents(AppCurrency::plainAmount(maximum, currency), currency, &parsed) && parsed == maximum, "CSV money preserves exact integer limit");
+            require(!CsvUtils::parseMoneyCents(currency == AppCurrency::Currency::Euro ? "92233720368547758,08" : "92233720368547758.08", currency, &parsed), "CSV money overflow rejected");
+
+            for (int format = 0; format < 3; ++format) {
+                AppFormatting::setDateFormat(static_cast<AppFormatting::DateFormat>(format));
+                settings.setValue("databaseFile", file); settings.sync();
+                MainWindow window; require(window.isReady(), "open localization fixture");
+                auto *table = window.findChild<QTableWidget *>();
+                require(table && table->rowCount() == 1, "localized table populated");
+                require(table->item(0, 4)->text() == satText, "table satoshi follows interface language");
+                require(window.findChild<QLabel *>("totalSatoshi")->text() == satText + " sats", "dashboard satoshi follows interface language");
+                require(table->item(0, 3)->text() == btcText && window.findChild<QLabel *>("totalBtc")->text() == btcText + " BTC", "BTC table and summary agree");
+                require(table->item(0, 2)->text().contains(amountText), "table fiat locale");
+                require(window.findChild<QLabel *>("totalFiat")->text().contains(amountText), "summary fiat locale");
+                require(table->item(0, 5)->text().contains(priceText), "per-purchase BTC price locale");
+                require(window.findChild<QLabel *>("averageBtcPrice")->text().contains(priceText), "average BTC price locale");
+                const QString expectedDate = format == 0 ? "06/12/2025" : format == 1 ? "12/06/2025" : "2025-12-06";
+                require(table->item(0, 0)->text() == expectedDate, "date preference applied to table");
+                if (format == 0) {
+                    window.findChild<QAction *>("dateFormat1")->trigger();
+                    require(table->item(0, 0)->text() == "12/06/2025", "Settings changes date format immediately");
+                    window.findChild<QAction *>("dateFormat0")->trigger();
+                    require(table->item(0, 0)->text() == expectedDate, "Settings restores day-first format");
+                    QAction *otherLanguage = nullptr, *originalLanguage = nullptr;
+                    for (auto *action : window.findChildren<QAction *>()) {
+                        if (action->text() == (en ? "Italiano" : "English")) otherLanguage = action;
+                        if (action->text() == (en ? "English" : "Italiano")) originalLanguage = action;
+                    }
+                    require(otherLanguage && originalLanguage, "language menu actions");
+                    otherLanguage->trigger();
+                    require(window.findChild<QLabel *>("totalSatoshi")->text() == (en ? "643.000 sats" : "643,000 sats"), "language switch reformats existing summary immediately");
+                    require(table->horizontalHeaderItem(2)->text() == AppCurrency::code(currency), "language switch retains archive currency");
+                    originalLanguage->trigger();
+                    require(table->item(0, 4)->text() == satText && table->item(0, 0)->text() == expectedDate, "language switch preserves date preference and data");
+                }
+                require(PurchaseSearch::matches(record, expectedDate, PurchaseSearch::Field::Date, currency), "search matches chosen date format");
+                require(PurchaseSearch::matches(record, "2025-12-06", PurchaseSearch::Field::Date, currency), "ISO date search always accepted");
+                if (format != 2)
+                    require(!PurchaseSearch::matches(record, format == 0 ? "12/06/2025" : "06/12/2025", PurchaseSearch::Field::Date, currency), "search does not swap ambiguous dates");
+                require(PurchaseSearch::matches(record, satText + " sats", PurchaseSearch::Field::Bitcoin, currency), "search matches grouped satoshi");
+                require(PurchaseSearch::matches(record, amountText, PurchaseSearch::Field::Amount, currency), "search amount follows locale");
+
+                PurchaseDialog editor(&window, currency, &record);
+                require(editor.findChild<QDateEdit *>()->displayFormat() == AppFormatting::datePattern(), "date editor follows chosen format");
+                require(editor.findChild<QLineEdit *>("purchaseAmount")->text() == (en ? "1234.56" : "1234,56"), "edit amount follows language");
+                require(editor.findChild<QLineEdit *>("purchaseBtc")->text() == btcText, "edit BTC follows language");
+                require(QMetaObject::invokeMethod(&editor, "validateAndAccept", Qt::DirectConnection), "save unchanged localized purchase");
+                require(editor.result() == QDialog::Accepted && editor.purchase().date == date
+                    && editor.purchase().euroCents == 123456 && editor.purchase().sats == 643000, "edit round trip leaves exact values unchanged");
+
+                const QString automatic = QDir(folder).filePath("btc_purchase_tracker_autobackup.csv");
+                const QByteArray autoBytes = readBytes(automatic);
+                require(autoBytes.contains("2025-12-06;") && autoBytes.contains(";643000;"), "automatic CSV uses ISO dates and plain sats");
+                const QString legacyPath = QDir(folder).filePath("legacy.csv");
+                {
+                    QFile legacy(legacyPath); require(legacy.open(QIODevice::WriteOnly), "legacy CSV file");
+                    const QByteArray text = currency == AppCurrency::Currency::Euro
+                        ? "Data;Sito;Euro;BTC;Satoshi;TX\n06/12/2025;Legacy;25,50;0,00643000;643.000;legacy-tx\n"
+                        : "Date;Site;USD;BTC;Satoshi;TX\n06/12/2025;Legacy;25.50;0.00643000;643,000;legacy-tx\n";
+                    legacy.write(text);
+                }
+                Database source; require(source.open(file), "open CSV validation source");
+                const auto oldRows = CsvUtils::importFile(legacyPath, source);
+                require(oldRows.errors.isEmpty() && oldRows.validRows.size() == 1, "old CSV imports under all display preferences");
+                require(oldRows.validRows.first().date == date && oldRows.validRows.first().euroCents == 2550
+                    && oldRows.validRows.first().sats == 643000, "legacy CSV date and amounts retain meaning");
+                const QByteArray legacyBytes = readBytes(legacyPath);
+                const QString rewritten = QDir(folder).filePath("legacy-reexport.csv");
+                require(CsvUtils::writeFile(rewritten, oldRows.validRows, currency), "reexport legacy data");
+                const auto reread = CsvUtils::importFile(rewritten, source);
+                require(reread.errors.isEmpty() && reread.validRows.size() == 1
+                    && reread.validRows.first().date == date && reread.validRows.first().sats == 643000
+                    && reread.validRows.first().euroCents == 2550, "legacy to ISO CSV round trip");
+                require(readBytes(legacyPath) == legacyBytes, "import does not rewrite legacy source");
+
+                QString chosen;
+                int exportErrors = 0;
+                QTimer exportDriver;
+                QObject::connect(&exportDriver, &QTimer::timeout, [&] {
+                    if (auto *dialog = qobject_cast<QFileDialog *>(QApplication::activeModalWidget())) {
+                        dialog->selectFile(chosen);
+                        if (auto *edit = dialog->findChild<QLineEdit *>("fileNameEdit")) edit->setText(chosen);
+                        QMetaObject::invokeMethod(dialog, "accept", Qt::DirectConnection);
+                    } else if (auto *message = qobject_cast<QMessageBox *>(QApplication::activeModalWidget())) {
+                        if (message->icon() == QMessageBox::Critical) ++exportErrors;
+                        message->accept();
+                    }
+                });
+                exportDriver.start(5);
+                chosen = QDir(folder).filePath(QStringLiteral("manual-%1.csv").arg(format));
+                require(QMetaObject::invokeMethod(&window, "exportCsv", Qt::DirectConnection), "manual CSV export");
+                require(readBytes(chosen) == autoBytes, "manual and automatic CSV output agree exactly");
+                Database empty;
+                const QString emptyFile = QDir(folder).filePath(QStringLiteral("empty-%1.sqlite").arg(format));
+                require(empty.open(emptyFile) && empty.setCurrency(currency), "empty reimport archive");
+                const auto exported = CsvUtils::importFile(chosen, empty);
+                require(exported.errors.isEmpty() && exported.validRows.size() == 1 && exported.duplicateRows == 0
+                    && exported.validRows.first().date == date && exported.validRows.first().notes == record.notes
+                    && exported.validRows.first().euroCents == record.euroCents && exported.validRows.first().sats == record.sats,
+                    "new CSV round trip retains exact values, multiline notes and skips TOTALS");
+                chosen = QDir(folder).filePath(QStringLiteral("report-%1.pdf").arg(format));
+                require(QMetaObject::invokeMethod(&window, "exportPdf", Qt::DirectConnection), "localized PDF export");
+                exportDriver.stop();
+                require(exportErrors == 0 && readBytes(chosen).startsWith("%PDF"), "localized PDF generated");
+                const QString output = qEnvironmentVariable("BTC_LOCALE_OUTPUT_DIR");
+                if (!output.isEmpty()) {
+                    QDir().mkpath(output);
+                    QFile::copy(chosen, QDir(output).filePath(QStringLiteral("report-%1-%2.pdf").arg(pair).arg(format)));
+                    if (format == 2) { window.show(); QApplication::processEvents(); window.grab().save(QDir(output).filePath("main-" + pair + ".png")); }
+                }
+            }
+        }
+    }
+    AppFormatting::setDateFormat(AppFormatting::DateFormat::MonthFirst);
+    AppFormatting::loadDateFormat(); require(AppFormatting::dateFormat() == AppFormatting::DateFormat::MonthFirst, "saved date preference reloads");
+    {
+        StartupDialog setup;
+        auto *choice = setup.findChild<QComboBox *>("startupDateFormat");
+        require(choice && choice->currentIndex() == 1, "welcome shows saved date preference");
+        choice->setCurrentIndex(2);
+        require(AppFormatting::dateFormat() == AppFormatting::DateFormat::Iso, "welcome changes date preference");
+    }
+    AppFormatting::setDateFormat(AppFormatting::DateFormat::DayFirst);
+    AppLanguage::setCurrent(AppLanguage::Language::English);
+    std::cout << "number/date localization matrix (IT/EN x EUR/USD x 3 date formats) passed\n";
+}
+
 void previews() {
     const QString folder = qEnvironmentVariable("BTC_UI_PREVIEW_DIR");
     if (folder.isEmpty()) return;
@@ -335,6 +514,7 @@ int main(int argc, char **argv) {
     try {
         previews();
         languageAndWelcome();
+        numberAndDateLocalization(root.path());
         const QString eur = fixture(root.filePath("eur"), AppCurrency::Currency::Euro);
         const QString usd = fixture(root.filePath("usd"), AppCurrency::Currency::UsDollar);
         const QString renamed = root.filePath("usd/custom-name.sqlite");

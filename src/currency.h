@@ -2,6 +2,7 @@
 
 #include <QLocale>
 #include <QString>
+#include "formatting.h"
 
 namespace AppCurrency {
 
@@ -29,21 +30,23 @@ inline QLocale locale(Currency currency) {
 }
 
 inline QString formatMajor(double amount, Currency currency, int decimals = 2) {
-    const QString number = locale(currency).toString(amount, 'f', decimals);
-    return currency == Currency::UsDollar
-        ? symbol(currency) + number
-        : number + QStringLiteral(" ") + symbol(currency);
+    return AppLanguage::locale().toCurrencyString(amount, symbol(currency), decimals);
 }
 
 inline QString formatMoney(qint64 cents, Currency currency) {
-    return formatMajor(cents / 100.0, currency, 2);
+    const auto numberLocale = AppLanguage::locale();
+    QString value = AppFormatting::amount(cents, true);
+    const bool negative = cents < 0;
+    if (negative) value.remove(0, 1);
+    QString pattern = numberLocale.toCurrencyString(negative ? -1.0 : 1.0, symbol(currency), 2);
+    pattern.replace(numberLocale.toString(1.0, 'f', 2), value);
+    return pattern;
 }
 
 inline QString plainAmount(qint64 cents, Currency currency) {
-    QString value = QString::number(cents / 100.0, 'f', 2);
-    if (currency == Currency::Euro)
-        value.replace('.', ',');
-    return value;
+    QLocale fileLocale = locale(currency);
+    fileLocale.setNumberOptions(fileLocale.numberOptions() | QLocale::OmitGroupSeparator);
+    return AppFormatting::scaled(cents, 2, fileLocale);
 }
 
 inline QString pricePerBtcUnit(Currency currency) {

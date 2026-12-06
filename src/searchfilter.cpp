@@ -1,6 +1,8 @@
 #include "searchfilter.h"
 
 #include "csvutils.h"
+#include "formatting.h"
+#include "inputnumbers.h"
 
 #include <QStringList>
 
@@ -20,10 +22,14 @@ bool matchesDate(const QDate &date, QString query) {
     slashQuery.replace('.', '/');
 
     const QStringList representations{
-        date.toString(QStringLiteral("dd/MM/yyyy")),
-        date.toString(QStringLiteral("d/M/yyyy")),
-        date.toString(QStringLiteral("dd/MM")),
-        date.toString(QStringLiteral("d/M")),
+        AppFormatting::date(date),
+        date.toString(AppFormatting::dateFormat() == AppFormatting::DateFormat::MonthFirst
+            ? QStringLiteral("M/d/yyyy") : AppFormatting::dateFormat() == AppFormatting::DateFormat::Iso
+            ? QStringLiteral("yyyy-M-d") : QStringLiteral("d/M/yyyy")),
+        date.toString(AppFormatting::dateFormat() == AppFormatting::DateFormat::MonthFirst
+            ? QStringLiteral("MM/dd") : QStringLiteral("dd/MM")),
+        date.toString(AppFormatting::dateFormat() == AppFormatting::DateFormat::MonthFirst
+            ? QStringLiteral("M/d") : QStringLiteral("d/M")),
         date.toString(QStringLiteral("MM/yyyy")),
         date.toString(QStringLiteral("M/yyyy")),
         date.toString(QStringLiteral("yyyy")),
@@ -46,7 +52,7 @@ bool matchesAmount(
     AppCurrency::Currency currency
 ) {
     qint64 cents = 0;
-    return CsvUtils::parseMoneyCents(query, currency, &cents)
+    return UserInput::moneyCents(query, currency, &cents)
         && cents == purchase.euroCents;
 }
 
@@ -59,18 +65,20 @@ bool matchesBitcoin(const Purchase &purchase, QString query) {
     qint64 parsed = 0;
 
     if (explicitlyBtc)
-        return CsvUtils::parseBtcToSats(query, &parsed) && parsed == purchase.sats;
+        return UserInput::btcToSats(query, &parsed) && parsed == purchase.sats;
 
     if (explicitlySats)
-        return CsvUtils::parseSats(query, &parsed) && parsed == purchase.sats;
+        return UserInput::sats(query, &parsed) && parsed == purchase.sats;
 
     // Senza suffisso, i valori con separatore decimale sono interpretati come
     // BTC; gli interi come satoshi. "1 BTC" e "1 sat" restano disponibili
     // per risolvere esplicitamente l'unico caso ambiguo.
+    if (UserInput::groupedInteger(query))
+        return UserInput::sats(query, &parsed) && parsed == purchase.sats;
     if (query.contains('.') || query.contains(','))
-        return CsvUtils::parseBtcToSats(query, &parsed) && parsed == purchase.sats;
+        return UserInput::btcToSats(query, &parsed) && parsed == purchase.sats;
 
-    return CsvUtils::parseSats(query, &parsed) && parsed == purchase.sats;
+    return UserInput::sats(query, &parsed) && parsed == purchase.sats;
 }
 
 } // namespace

@@ -23,5 +23,7 @@ QString satsToBtc(qint64 sats);
 QString formatMoney(qint64 cents, AppCurrency::Currency currency);
 QString formatSats(qint64 sats);
 QString csvEscape(const QString &s, QChar delimiter);
+bool writeFile(const QString &path, const QVector<Purchase> &rows,
+               AppCurrency::Currency currency, QString *error = nullptr);
 CsvImportResult importFile(const QString &path, const Database &db);
 }

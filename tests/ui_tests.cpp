@@ -113,7 +113,7 @@ void startupCase(const QString &kind, const QString &source, const QString &dest
                 setup->findChild<QComboBox *>("startupCurrency")->setCurrentIndex(2);
                 button(setup, "startupCreate")->click();
             } else if (kind == "open" || kind == "missing" || kind == "invalid" ||
-                       ((kind == "cancel" || kind == "corrupt") && welcomeCount > 1))
+                       ((kind == "cancel" || kind == "cancel-folder" || kind == "corrupt") && welcomeCount > 1))
                 button(setup, "startupOpen")->click();
             else button(setup, "startupRestore")->click();
         } else if (auto *message = qobject_cast<QMessageBox *>(active)) {
@@ -121,11 +121,14 @@ void startupCase(const QString &kind, const QString &source, const QString &dest
             message->accept();
         } else if (auto *file = qobject_cast<QFileDialog *>(active)) {
             if (kind == "cancel" && !cancelled) { cancelled = true; file->reject(); return; }
+            if (kind == "cancel-folder" && !cancelled && file->fileMode() == QFileDialog::Directory) {
+                cancelled = true; file->reject(); return;
+            }
             QString chosen;
             if (file->fileMode() == QFileDialog::Directory) chosen = destination;
             else {
                 ++fileChoices;
-                if (kind == "open" || kind == "missing" || ((kind == "cancel" || kind == "corrupt") && welcomeCount > 1)) chosen = existingFile;
+                if (kind == "open" || kind == "missing" || ((kind == "cancel" || kind == "cancel-folder" || kind == "corrupt") && welcomeCount > 1)) chosen = existingFile;
                 else if (kind == "invalid" && fileChoices > 1) chosen = existingFile;
                 else chosen = source;
             }
@@ -148,7 +151,7 @@ void startupCase(const QString &kind, const QString &source, const QString &dest
     else require(welcomeCount > 0, "first run displays welcome");
     if (kind == "corrupt" || kind == "invalid") require(errors == 1, "invalid source reported once");
     else require(errors == 0, "no unexpected startup errors");
-    if (kind == "cancel" || kind == "corrupt" || kind == "invalid") require(welcomeCount == 2, "return to welcome");
+    if (kind == "cancel" || kind == "cancel-folder" || kind == "corrupt" || kind == "invalid") require(welcomeCount == 2, "return to welcome");
     if (kind == "create") require(window.findChild<QLabel *>("emptyArchiveMessage")->isVisibleTo(&window), "new archive hint");
     const QString file = settings.value("databaseFile").toString();
     require(QFileInfo::exists(file), "remember exact archive file");
@@ -158,6 +161,43 @@ void startupCase(const QString &kind, const QString &source, const QString &dest
     for (const auto &purchase : checked.purchases())
         if (!purchase.screenshot.isEmpty()) require(Attachments::verify(file, purchase.screenshot, nullptr), "restored screenshot");
     std::cout << "startup " << kind.toStdString() << " passed\n";
+}
+
+void archiveFolderFlows(const QString &source, const QString &destination) {
+    QSettings settings("BTCPurchaseTracker", "BTCPurchaseTracker"); settings.clear();
+    settings.setValue("databaseFile", source); settings.sync();
+    MainWindow window; window.show(); QApplication::processEvents();
+    const QString targetFolder = QDir(destination).filePath("moved archive");
+    require(QDir().mkpath(targetFolder), "create move destination");
+    bool cancel = true;
+    int pickers = 0, errors = 0;
+    QTimer driver;
+    QObject::connect(&driver, &QTimer::timeout, [&] {
+        if (auto *dialog = qobject_cast<QFileDialog *>(QApplication::activeModalWidget())) {
+            ++pickers;
+            if (cancel) { dialog->reject(); return; }
+            dialog->selectFile(targetFolder);
+            if (auto *edit = dialog->findChild<QLineEdit *>("fileNameEdit")) edit->setText(targetFolder);
+            QMetaObject::invokeMethod(dialog, "accept", Qt::DirectConnection);
+        } else if (auto *message = qobject_cast<QMessageBox *>(QApplication::activeModalWidget())) {
+            if (message->icon() == QMessageBox::Critical || message->icon() == QMessageBox::Warning) ++errors;
+            message->accept();
+        }
+    });
+    driver.start(5);
+    require(QMetaObject::invokeMethod(&window, "changeDatabaseFolder", Qt::DirectConnection), "invoke folder change");
+    require(settings.value("databaseFile").toString() == source, "cancel folder change preserves active archive");
+    cancel = false;
+    require(QMetaObject::invokeMethod(&window, "changeDatabaseFolder", Qt::DirectConnection), "invoke folder move");
+    driver.stop();
+    const QString target = QDir(targetFolder).filePath("btc-purchase-tracker.sqlite");
+    require(pickers == 2 && errors == 0, "folder change opens chooser on both attempts");
+    require(settings.value("databaseFile").toString() == target && QFileInfo::exists(source), "archive copied and original retained");
+    Database checked; require(checked.open(target), "reopen moved archive");
+    require(checked.currency() == AppCurrency::Currency::UsDollar && checked.purchases().size() == 1, "move preserves currency and records");
+    const auto purchase = checked.purchases().first();
+    require(Attachments::verify(target, purchase.screenshot, nullptr), "move includes screenshot");
+    std::cout << "archive folder select/cancel/copy passed\n";
 }
 
 QPoint pointAtX(QWidget *chart, int x) {
@@ -345,10 +385,12 @@ int main(int argc, char **argv) {
         startupCase("zip-eur", zipEur, root.path(), eur, AppCurrency::Currency::Euro);
         startupCase("zip-usd", zipUsd, root.path(), usd, AppCurrency::Currency::UsDollar);
         startupCase("cancel", zipEur, root.path(), eur, AppCurrency::Currency::Euro);
+        startupCase("cancel-folder", zipEur, root.path(), eur, AppCurrency::Currency::Euro);
         startupCase("corrupt", broken, root.path(), eur, AppCurrency::Currency::Euro);
         startupCase("invalid", unrelated, root.path(), eur, AppCurrency::Currency::Euro);
         QFile after(unrelated); require(after.open(QIODevice::ReadOnly), "read unchanged unrelated DB");
         require(QCryptographicHash::hash(after.readAll(), QCryptographicHash::Sha256) == digest, "unrelated DB unchanged");
+        archiveFolderFlows(usd, root.path());
         const QString many = fixture(root.filePath("many"), AppCurrency::Currency::Euro, true);
         chartSelection(many, unrelated);
         std::cout << "UI tests passed\n";

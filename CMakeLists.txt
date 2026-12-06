@@ -23,6 +23,7 @@ add_executable(btc-purchase-tracker
     src/mainwindow.h
     src/startupdialog.cpp
     src/startupdialog.h
+    src/folderpicker.h
     src/language.h
     src/currency.h
     src/purchasedialog.cpp
@@ -106,6 +107,22 @@ if(BUILD_TESTING)
     set_tests_properties(btc-purchase-ui-tests PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
         TIMEOUT 90
+    )
+
+    add_executable(btc-folder-picker-tests
+        tests/folderpicker_tests.cpp
+        src/folderpicker.h
+        src/startupdialog.cpp
+        src/startupdialog.h
+        src/theme.cpp
+        resources/resources.qrc
+    )
+    target_include_directories(btc-folder-picker-tests PRIVATE src)
+    target_link_libraries(btc-folder-picker-tests PRIVATE Qt6::Widgets)
+    add_test(NAME btc-folder-picker-tests COMMAND btc-folder-picker-tests)
+    set_tests_properties(btc-folder-picker-tests PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+        TIMEOUT 30
     )
 endif()
 

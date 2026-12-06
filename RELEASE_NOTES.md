@@ -11,6 +11,7 @@ purchase-price chart directly to your purchase history.
 - **One interface language at a time:** Italian on Italian-language systems, English otherwise, with a saved manual choice taking priority. Change language immediately from the welcome screen or later in Settings.
 - **Click the chart to find a purchase:** its row is selected and scrolled into view. Sorting, search and year filters are respected. Overlapping points offer a menu to choose the purchase.
 - **An Archive menu** for creating, opening, locating, copying and backing up your data, plus a helpful message before your first purchase.
+- **macOS folder selection:** creation, restore and archive relocation use the Qt picker, including before the main window is visible.
 - **Direct reopening:** normal launches go straight to the last archive. Missing files lead back to welcome with guidance; cancelled or failed setup choices can be retried.
 
 Version 1.5.0 keeps the database fields, CSV format, full-backup format and
@@ -20,8 +21,8 @@ archives missing the notes/screenshot fields still receive the existing migratio
 and pre-upgrade snapshot when populated. Keep **Allegati** beside the SQLite file
 when copying an archive manually, or use **Create full backup…** for a complete ZIP.
 
-Native file/folder dialogs can use the operating system's own language and
-appearance. The welcome screen is for setup and archive recovery; normal launches
+Native open/save file dialogs can use the operating system's own language and
+appearance; macOS folder choices use the Qt picker. The welcome screen is for setup and archive recovery; normal launches
 open your data directly.
 
 ## Italiano
@@ -35,6 +36,7 @@ grafico dei prezzi allo storico degli acquisti.
 - **Una sola lingua alla volta:** italiano sui sistemi in italiano, inglese negli altri casi, con precedenza alla scelta manuale salvata. Puoi cambiare subito lingua nel benvenuto o successivamente nelle Impostazioni.
 - **Clic dal grafico all’acquisto:** la riga corrispondente viene selezionata e l’elenco scorre per mostrarla. Ordinamento, ricerca e filtro anno sono rispettati. Per punti sovrapposti compare un menu di scelta.
 - **Menu Archivio** per creare, aprire, individuare, copiare e salvare i dati, con un messaggio utile prima del primo acquisto.
+- **Selezione cartelle su macOS:** creazione, ripristino e spostamento usano il selettore Qt, anche prima che la finestra principale sia visibile.
 - **Riapertura diretta:** negli avvii normali si entra nell’ultimo archivio. Se manca compare il benvenuto con una spiegazione; annullamenti ed errori nella configurazione permettono di riprovare.
 
 La 1.5.0 mantiene campi del database, formato CSV, formato dei backup completi e
@@ -44,6 +46,6 @@ ai campi note/screenshot ricevono ancora la migrazione già prevista, con copia
 preventiva se contengono acquisti. Per un trasferimento manuale conserva
 **Allegati** accanto al file SQLite, oppure usa **Crea backup completo…** per lo ZIP.
 
-I selettori nativi di file e cartelle possono usare lingua e aspetto del sistema
-operativo. Il benvenuto serve alla configurazione e al recupero dell’archivio;
+I selettori nativi per aprire o salvare file possono usare lingua e aspetto del
+sistema operativo; le cartelle su macOS si scelgono con il selettore Qt. Il benvenuto serve alla configurazione e al recupero dell’archivio;
 gli avvii normali aprono direttamente i dati.

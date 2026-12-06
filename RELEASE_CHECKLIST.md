@@ -1,5 +1,11 @@
 # Release 1.5.0
 
+- On macOS, run btc-folder-picker-tests without the global
+  AA_DontUseNativeDialogs override (the test intentionally leaves it unset).
+  Verify the production folder picker has DontUseNativeDialog enabled.
+- Manually check the macOS folder picker in welcome/new archive, backup restore
+  during first launch and the Archive → Change folder command, including cancel
+  and paths on an external drive. The Qt picker is intentional for these flows.
 - Test first launch with no settings on Italian and non-Italian systems; then
   verify that a saved manual preference overrides system language.
 - Verify welcome in IT/EN and light/dark, including the original icon, GitHub

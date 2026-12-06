@@ -1,6 +1,7 @@
 #include "startupdialog.h"
 #include "language.h"
 #include "theme.h"
+#include "folderpicker.h"
 
 #include <QComboBox>
 #include <QDesktopServices>
@@ -192,9 +193,9 @@ StartupDialog::StartupDialog(QWidget *parent, bool missingArchive) : QDialog(par
     connect(m_create, &QPushButton::clicked, this, &StartupDialog::createArchive);
     connect(m_currency, &QComboBox::currentIndexChanged, this, [this](int index) { m_create->setEnabled(index > 0); });
     connect(m_changeFolder, &QPushButton::clicked, this, [this] {
-        const QString path = QFileDialog::getExistingDirectory(this,
+        const QString path = FolderPicker::chooseDirectory(this,
             L("Scegli la cartella dell’archivio", "Choose the archive folder"),
-            QFileInfo(folder()).exists() ? folder() : QFileInfo(folder()).absolutePath(), QFileDialog::ShowDirsOnly);
+            folder());
         if (!path.isEmpty()) { m_folder->setText(path); m_folder->setToolTip(path); }
     });
     connect(m_language, &QComboBox::currentIndexChanged, this, [this](int index) {

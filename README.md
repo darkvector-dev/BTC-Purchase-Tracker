@@ -21,6 +21,7 @@ It is designed to work without accounts, cloud services or wallet connections: y
 - Click a purchase point in the price chart to select and reveal its row in the table. Sorting and filters are respected; overlapping points offer a choice of purchases.
 - The **Archive** menu includes new/open/archive-location and full-backup commands. Empty archives explain how to add the first purchase.
 - Remembered archives open directly. Missing archives return to welcome with guidance; cancelled or failed setup choices can be retried.
+- On macOS, all folder choices use the Qt directory picker, including archive creation, restore destinations and archive relocation.
 - Opening an existing file validates that it is a tracker archive before opening it. Unrelated or invalid files are rejected.
 - Database fields, integer precision, purchase-price calculation, CSV format and full-backup format are unchanged from 1.4.0.
 
@@ -33,6 +34,7 @@ It is designed to work without accounts, cloud services or wallet connections: y
 - Cliccando un punto nel grafico viene selezionata e mostrata la riga dell’acquisto, anche con ordinamento e filtri attivi. Per punti sovrapposti compare un menu di scelta.
 - Il menu **Archivio** comprende creazione, apertura, percorso, spostamento e backup completo. Un archivio vuoto spiega come inserire il primo acquisto.
 - L’ultimo archivio viene aperto direttamente. Se manca compare il benvenuto con una spiegazione; annullamenti ed errori nella configurazione permettono di riprovare.
+- Su macOS tutte le scelte di cartella usano il selettore Qt, compresi creazione archivio, destinazione del ripristino e spostamento dell’archivio.
 - L’apertura verifica che il file scelto sia un archivio del tracker prima di aprirlo. File non validi o di altri programmi vengono rifiutati.
 - Campi del database, precisione intera, calcolo del prezzo/BTC, formato CSV e formato dei backup completi restano quelli della 1.4.0.
 
@@ -174,8 +176,15 @@ English for every other language. A saved manual Italian/English choice takes
 priority. The welcome selector changes its text immediately and remembers the
 choice. Settings → Language remains available in the main window. Standard
 app-controlled confirmation buttons follow this choice; native operating-system
-file dialogs can use the system's own labels and appearance. Existing EUR/USD
-number-format conventions are retained independently of the interface language.
+file dialogs can use the system's own labels and appearance. On macOS, folder selection uses the Qt widget-based picker for all three folder
+flows: new-archive location, backup restore destination and archive relocation.
+It opens as a modal folder dialog over the visible calling window; if the main
+window is not yet visible during startup restore, it opens independently. Missing
+initial paths start at their closest existing parent, without creating folders.
+The picker intentionally differs from the native macOS panel to avoid depending
+on that panel's integration in these modal flows. Native open/save **file** dialogs
+remain system dialogs and can use operating-system labels and appearance. Existing
+EUR/USD number-format conventions are retained independently of interface language.
 
 Subsequent launches open the exact last archive directly, without displaying the
 welcome screen. Older folder-only settings remain supported. If the remembered
@@ -399,8 +408,14 @@ or screenshots. The diagnostic log excludes note text and screenshot contents.
 Al primo avvio compare il benvenuto con l’icona originale, il link GitHub, il
 contatto e il selettore lingua. Viene usato l’italiano sui sistemi in italiano e
 l’inglese negli altri casi; la scelta manuale salvata ha sempre la precedenza.
-I testi dell’app compaiono nella sola lingua scelta. I selettori nativi di file e
-cartelle possono mantenere etichette e aspetto del sistema operativo.
+I testi dell’app compaiono nella sola lingua scelta. Su macOS le cartelle si scelgono con il selettore Qt, nella creazione dell’archivio,
+nel ripristino e nel cambio cartella. La finestra è modale e usa come riferimento
+la finestra chiamante visibile; durante il ripristino iniziale, se la finestra
+principale è ancora nascosta, il selettore si apre indipendentemente. Se il percorso
+iniziale non esiste, viene mostrata la cartella superiore esistente più vicina,
+senza crearne di nuove. Questo evita la dipendenza dal pannello nativo macOS in
+questi passaggi. I selettori nativi per aprire o salvare **file** restano quelli del
+sistema e possono mantenerne lingua e aspetto.
 
 - **Inizia un nuovo archivio** apre la scelta esplicita EUR/USD e propone una
   sottocartella **Archive** nella cartella dati utente dell’app. Il percorso è

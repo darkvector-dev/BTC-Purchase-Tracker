@@ -11,6 +11,7 @@
 #include "purchasedialog.h"
 #include "searchfilter.h"
 #include "startupdialog.h"
+#include "folderpicker.h"
 
 #include <QAction>
 #include <QActionGroup>
@@ -826,7 +827,7 @@ void MainWindow::closeEvent(QCloseEvent *event) {
 QString MainWindow::chooseDatabaseFolder(const QString &title, const QString &initial) {
     QString start = initial;
     if (start.isEmpty()) start = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
-    return QFileDialog::getExistingDirectory(this, title, start, QFileDialog::ShowDirsOnly);
+    return FolderPicker::chooseDirectory(this, title, start);
 }
 
 bool MainWindow::initializeDatabase() {

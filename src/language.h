@@ -68,7 +68,8 @@ public:
                       const char * = nullptr, int = -1) const override {
         const QByteArray ctx(context);
         if (ctx != "QPlatformTheme" && ctx != "QDialogButtonBox" && ctx != "QMessageBox"
-            && ctx != "QFileDialog" && ctx != "QLineEdit" && ctx != "QWidgetTextControl")
+            && ctx != "QFileDialog" && ctx != "QLineEdit" && ctx != "QWidgetTextControl"
+            && ctx != "QFileSystemModel" && ctx != "QFileIconProvider" && ctx != "QSidebar")
             return {};
         if (isEnglish()) return QString::fromUtf8(source);
         static const QHash<QString, QString> labels{
@@ -82,6 +83,14 @@ public:
             {"Look in:", "Cerca in:"}, {"File name:", "Nome file:"},
             {"Files of type:", "Tipo file:"}, {"Save as type:", "Salva come:"},
             {"Directory:", "Cartella:"}, {"Folder:", "Cartella:"},
+            {"Back", "Indietro"}, {"Forward", "Avanti"},
+            {"Parent Directory", "Cartella superiore"}, {"Create New Folder", "Crea nuova cartella"},
+            {"List View", "Vista elenco"}, {"Detail View", "Vista dettagli"},
+            {"Name", "Nome"}, {"Size", "Dimensione"}, {"Type", "Tipo"}, {"Kind", "Tipo"},
+            {"Date Modified", "Data di modifica"}, {"Folder", "Cartella"},
+            {"File Folder", "Cartella"}, {"File", "File"},
+            {"Computer", "Computer"}, {"My Computer", "Computer"}, {"Home", "Cartella personale"},
+            {"Show hidden files", "Mostra file nascosti"}, {"All Files (*)", "Tutti i file (*)"},
             {"Show Details...", "Mostra dettagli…"}, {"Hide Details...", "Nascondi dettagli…"},
             {"Copy", "Copia"}, {"Paste", "Incolla"}, {"Cut", "Taglia"},
             {"Select All", "Seleziona tutto"}, {"Undo", "Annulla"}, {"Redo", "Ripeti"},

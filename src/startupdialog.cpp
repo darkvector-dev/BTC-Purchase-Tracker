@@ -49,7 +49,7 @@ StartupDialog::StartupDialog(QWidget *parent, bool missingArchive) : QDialog(par
     outer->setContentsMargins(0, 0, 0, 0);
     auto *header = new QHBoxLayout;
     header->setContentsMargins(22, 14, 22, 8);
-    auto *appName = new QLabel("BTC Purchase Tracker  ·  1.5.0", this);
+    auto *appName = new QLabel("BTC Purchase Tracker  ·  1.5.1", this);
     header->addWidget(appName);
     header->addStretch();
     m_languageLabel = new QLabel(this);

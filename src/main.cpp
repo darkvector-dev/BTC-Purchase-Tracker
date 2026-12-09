@@ -12,7 +12,7 @@ int main(int argc, char *argv[]) {
     QApplication app(argc, argv);
     QApplication::setOrganizationName("BTCPurchaseTracker");
     QApplication::setApplicationName("BTCPurchaseTracker");
-    QApplication::setApplicationVersion("1.5.0");
+    QApplication::setApplicationVersion("1.5.1");
 
     AppTheme::initialize();
     AppLanguage::load();

@@ -1098,7 +1098,7 @@ void MainWindow::showAbout() {
     title->setFont(titleFont);
     title->setAlignment(Qt::AlignCenter);
 
-    auto *version = new QLabel(L("Versione 1.5.0", "Version 1.5.0"), &dialog);
+    auto *version = new QLabel(L("Versione 1.5.1", "Version 1.5.1"), &dialog);
     version->setAlignment(Qt::AlignCenter);
 
     auto *description = new QLabel(

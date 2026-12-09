@@ -5,10 +5,53 @@ purchase prices, and keeping order notes and screenshots alongside your history.
 
 It is designed to work without accounts, cloud services or wallet connections: your purchase history is stored in a local SQLite database under your control.
 
-**Version:** 1.5.0<br>
+**Version:** 1.5.1<br>
 **Platforms:** Windows x64 · Linux x86_64 · macOS Apple Silicon (M1 and later)<br>
 **Interface languages:** Italian · English  
 **Currencies:** EUR · USD
+
+## Changes in 1.5.1 / Novità della 1.5.1
+
+**English**
+
+Version **1.5.1** is a maintenance update to the internal organization of the
+interface. It retains the features and user-facing behavior introduced in
+**1.5.0**, whose changes are listed separately below.
+
+- The purchase-price chart now has a dedicated component, keeping its hover
+  information, average-price line, click-to-select behavior and overlapping-point menu.
+- The monthly-summary window and its spending chart now have their own component.
+  The selected year, active search and archive currency continue to determine the summary.
+- Added UI regression scenarios for monthly summaries in Italian/English,
+  EUR/USD and light/dark, including combined filters and empty search results.
+- Updating from **1.5.0** requires no manual data conversion and introduces no new
+  database migration. Archive fields, CSV conventions, full-backup format, price
+  calculations, notes and screenshot associations are retained.
+
+This work makes future maintenance more manageable. It does not introduce new
+user-facing features or change how purchases are recorded.
+
+**Italiano**
+
+La **1.5.1** è un aggiornamento di manutenzione dell’organizzazione interna
+dell’interfaccia. Mantiene le funzionalità e il comportamento introdotti con la
+**1.5.0**, le cui novità sono elencate separatamente qui sotto.
+
+- Il grafico dei prezzi degli acquisti ha ora un componente dedicato, mantenendo
+  informazioni al passaggio del mouse, linea del prezzo medio, selezione della
+  riga al clic e menu per i punti sovrapposti.
+- La finestra del riepilogo mensile e il suo grafico della spesa hanno un
+  componente dedicato. Anno selezionato, ricerca attiva e valuta dell’archivio
+  continuano a determinare il riepilogo.
+- Aggiunti scenari di test automatico del riepilogo mensile in italiano/inglese,
+  EUR/USD e tema chiaro/scuro, compresi filtri combinati e ricerche senza risultati.
+- Passare dalla **1.5.0** non richiede conversioni manuali dei dati e non introduce
+  nuove migrazioni del database. Restano invariati campi dell’archivio,
+  convenzioni CSV, formato dei backup completi, calcoli dei prezzi, note e
+  associazioni agli screenshot.
+
+Il lavoro facilita la manutenzione futura. Non introduce nuove funzioni visibili
+e non cambia il modo di registrare gli acquisti.
 
 ## Changes in 1.5.0 / Novità della 1.5.0
 
@@ -294,7 +337,7 @@ does not change how CSV dates are imported or exported.**
 
 ### CSV dates and backward compatibility
 
-Starting with this 1.5.0 release, **both manual CSV export and the automatic CSV
+Since version 1.5.0, **both manual CSV export and the automatic CSV
 safety copy write dates as YYYY-MM-DD**, independent of display preferences.
 An old CSV row dated `06/12/2025` is still imported as **6 December 2025**; exporting
 that purchase again writes `2025-12-06`. There is no day/month swap or date conversion.
@@ -740,9 +783,9 @@ Each release provides three ZIP archives and a separate `checksums.txt` file:
 
 | Platform | Download | Application package inside the ZIP |
 | --- | --- | --- |
-| Windows x64 | `BTC-Purchase-Tracker-1.5.0-Windows-x64.zip` | A portable ZIP containing the application |
-| Linux x86_64 | `BTC-Purchase-Tracker-1.5.0-x86_64.zip` | An AppImage |
-| macOS Apple Silicon | `BTC-Purchase-Tracker-1.5.0-macOS-arm64.zip` | A DMG disk image |
+| Windows x64 | `BTC-Purchase-Tracker-1.5.1-Windows-x64.zip` | A portable ZIP containing the application |
+| Linux x86_64 | `BTC-Purchase-Tracker-1.5.1-x86_64.zip` | An AppImage |
+| macOS Apple Silicon | `BTC-Purchase-Tracker-1.5.1-macOS-arm64.zip` | A DMG disk image |
 
 Download the ZIP for your operating system and `checksums.txt` from the same
 release. Verify the downloaded ZIP before extracting it, as described under
@@ -754,7 +797,7 @@ outside that folder. This also keeps the two Windows ZIP archives separate.
 
 ### Windows x64
 
-Download `BTC-Purchase-Tracker-1.5.0-Windows-x64.zip` and extract it into its own
+Download `BTC-Purchase-Tracker-1.5.1-Windows-x64.zip` and extract it into its own
 folder. Then extract the portable ZIP contained inside it and run:
 
 `BTC-Purchase-Tracker.exe`
@@ -770,7 +813,7 @@ The archive does not bundle the Microsoft Visual C++ runtime. If the application
 
 ### Linux x86_64
 
-Download `BTC-Purchase-Tracker-1.5.0-x86_64.zip` and extract it to obtain the
+Download `BTC-Purchase-Tracker-1.5.1-x86_64.zip` and extract it to obtain the
 AppImage and its `.sha256` file. Open a terminal in the extracted folder.
 
 If necessary, make the AppImage executable:
@@ -792,7 +835,7 @@ No system-wide installation is required.
 The macOS workflow builds a native **arm64** app for **macOS 12 Monterey or later**.
 Intel Macs are not targeted.
 
-Download `BTC-Purchase-Tracker-1.5.0-macOS-arm64.zip` and extract it to obtain
+Download `BTC-Purchase-Tracker-1.5.1-macOS-arm64.zip` and extract it to obtain
 the `.dmg` and its `.sha256` file. Open the DMG and drag **BTC Purchase Tracker**
 into **Applications**. Eject the disk image and launch the app from Applications.
 Qt and SQLite are included; no Homebrew, Qt installation or Rosetta is needed.
@@ -839,7 +882,7 @@ download are skipped.
 
 ```powershell
 Get-Content .\checksums.txt
-Get-FileHash .\BTC-Purchase-Tracker-1.5.0-*.zip -Algorithm SHA256
+Get-FileHash .\BTC-Purchase-Tracker-1.5.1-*.zip -Algorithm SHA256
 ```
 
 Compare each calculated hash with the entry for the **same filename** in
@@ -849,11 +892,11 @@ Compare each calculated hash with the entry for the **same filename** in
 
 ```bash
 cat checksums.txt
-shasum -a 256 BTC-Purchase-Tracker-1.5.0-macOS-arm64.zip
+shasum -a 256 BTC-Purchase-Tracker-1.5.1-macOS-arm64.zip
 ```
 
 Compare the calculated hash with the entry for
-`BTC-Purchase-Tracker-1.5.0-macOS-arm64.zip` in `checksums.txt`.
+`BTC-Purchase-Tracker-1.5.1-macOS-arm64.zip` in `checksums.txt`.
 
 ### 2. Verify the package inside the ZIP
 
@@ -898,6 +941,24 @@ poi lo ZIP contenuto al suo interno, quindi esegui `BTC-Purchase-Tracker.exe`.
 
 BTC Purchase Tracker is written in **C++20** using **Qt 6 Widgets** and **Qt SQL / SQLite**.
 
+### Source organization / Organizzazione dei sorgenti
+
+The main window coordinates archive operations, filtering and screen updates.
+The two chart-related components receive the data they display; moving them into
+dedicated files does not move database operations into the widgets.
+
+La finestra principale coordina operazioni sugli archivi, filtri e aggiornamenti
+della schermata. I due componenti grafici ricevono i dati da visualizzare:
+la separazione dei file non trasferisce operazioni sul database nei widget.
+
+| Source / Sorgente | Responsibility / Responsabilità |
+| --- | --- |
+| `src/mainwindow.h/.cpp` | Main-window coordination, archive commands and filters / Coordinamento della finestra principale, comandi degli archivi e filtri |
+| `src/purchasepricechart.h/.cpp` | Purchase-price chart, hover and point interactions / Grafico dei prezzi, indicatore al mouse e interazione con i punti |
+| `src/monthlysummarydialog.h/.cpp` | Monthly-summary dialog and its private spending-chart widget / Finestra del riepilogo mensile e relativo widget grafico privato |
+| `src/monthlystats.h/.cpp` | Monthly spending and DCA calculations / Calcoli della spesa mensile e della media DCA |
+| `src/database.h/.cpp`, `src/csvutils.h/.cpp`, `src/backup.h/.cpp`, `src/attachments.h/.cpp` | Existing data, CSV, full-backup and attachment modules / Moduli esistenti per dati, CSV, backup completi e allegati |
+
 ### Arch Linux / EndeavourOS
 
 Install the typical build dependencies:
@@ -936,7 +997,7 @@ The repository includes a GitHub Actions workflow for generating a portable Wind
 Run **Actions → Build macOS Apple Silicon → Run workflow** on GitHub.
 The workflow is `.github/workflows/macos.yml`; it also runs on `v*` tags.
 It uses the native Apple Silicon `macos-15` runner, Qt 6.8.3, and runs the tests
-before packaging. Download the `BTC-Purchase-Tracker-1.5.0-macOS-arm64`
+before packaging. Download the `BTC-Purchase-Tracker-1.5.1-macOS-arm64`
 artifact and extract the DMG and its checksum from the artifact ZIP.
 The dependency-source artifact is for maintainers.
 

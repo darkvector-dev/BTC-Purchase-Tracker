@@ -1,4 +1,29 @@
-# Release 1.5.0
+# Release 1.5.1
+
+## Final 1.5.1 build checks
+
+The maintainer reported successful manual Linux and Windows checks on the
+refactored candidate while it was labelled 1.5.0. Manual macOS verification is
+still pending. This is a report of manual checks, not a substitute for the final
+1.5.1 workflow results.
+
+- Build the final 1.5.1 commit and let all three workflows run their existing tests.
+- Confirm application version, welcome and About labels, macOS bundle version,
+  package filenames and BUILD-INFO agree on 1.5.1.
+- On the new Linux/Windows packages, perform a quick launch/version/archive/chart
+  check. Repeating the entire manual regression exercise is unnecessary for the
+  version/documentation-only delta when automatic tests pass and this check is clean.
+- Complete manual macOS launch, chart/filter and packaging checks on a real Mac.
+- Check the new monthly-summary regression scenarios in the UI test result:
+  IT/EN, EUR/USD, light/dark, year/search filters and empty results.
+- Confirm README separates the 1.5.1 maintenance changes from 1.5.0 features, and
+  release notes describe the 1.5.1 scope.
+
+## Full regression reference
+
+The checklist below remains a reference for broader changes and for outstanding
+platform checks; it does not mean every item must be repeated after editing only
+version labels and documentation.
 
 - Run the IT/EN × EUR/USD × three-date-format UI regression matrix. Verify
   satoshi in both the total card and table, fiat/BTC/price values, edit/save,
@@ -62,12 +87,12 @@
 - Confirm a failed full backup preserves the previous ZIP.
 - Confirm all SHA-256 files against their corresponding download.
 - Create a draft GitHub Release and attach only these normal user downloads:
-  - `BTC-Purchase-Tracker-1.5.0-Windows-x64.zip`
-  - `BTC-Purchase-Tracker-1.5.0-Windows-x64.zip.sha256`
-  - `BTC-Purchase-Tracker-1.5.0-x86_64.AppImage`
-  - `BTC-Purchase-Tracker-1.5.0-x86_64.AppImage.sha256`
-  - `BTC-Purchase-Tracker-1.5.0-macOS-arm64.dmg`
-  - `BTC-Purchase-Tracker-1.5.0-macOS-arm64.dmg.sha256`
+  - `BTC-Purchase-Tracker-1.5.1-Windows-x64.zip`
+  - `BTC-Purchase-Tracker-1.5.1-Windows-x64.zip.sha256`
+  - `BTC-Purchase-Tracker-1.5.1-x86_64.AppImage`
+  - `BTC-Purchase-Tracker-1.5.1-x86_64.AppImage.sha256`
+  - `BTC-Purchase-Tracker-1.5.1-macOS-arm64.dmg`
+  - `BTC-Purchase-Tracker-1.5.1-macOS-arm64.dmg.sha256`
 - Preserve the Windows and macOS Qt Base and Qt SVG source archives emitted by Actions;
   publish them separately with the release or provide their exact source links.
 - Confirm that the Windows `BUILD-INFO.txt` lists Qt Base and Qt SVG and that the

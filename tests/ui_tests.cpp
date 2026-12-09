@@ -1,4 +1,6 @@
 #include "mainwindow.h"
+#include "monthlysummarydialog.h"
+#include "monthlystats.h"
 #include "startupdialog.h"
 #include "language.h"
 #include "theme.h"
@@ -17,6 +19,7 @@
 #include <QDir>
 #include <QDateEdit>
 #include <QDateTime>
+#include <QDialogButtonBox>
 #include <QFile>
 #include <QFileDialog>
 #include <QHeaderView>
@@ -29,6 +32,7 @@
 #include <QMouseEvent>
 #include <QPushButton>
 #include <QSettings>
+#include <QScrollArea>
 #include <QSqlQuery>
 #include <QTableWidget>
 #include <QTemporaryDir>
@@ -350,6 +354,104 @@ QByteArray readBytes(const QString &path) {
     return file.readAll();
 }
 
+void monthlySummaryFilters(const QString &root) {
+    for (auto currency : {AppCurrency::Currency::Euro, AppCurrency::Currency::UsDollar}) {
+        const QString file = fixture(QDir(root).filePath("monthly-" + AppCurrency::code(currency)), currency);
+        {
+            Database db;
+            require(db.open(file), "open monthly fixture");
+            auto first = db.purchases().first();
+            first.notes = "unique <b>needle</b>";
+            require(db.updatePurchase(first), "monthly search fixture");
+            Purchase earlier;
+            earlier.date = QDate(2024, 11, 5); earlier.site = "Earlier";
+            earlier.euroCents = 40000; earlier.sats = 400000; earlier.txid = "monthly-earlier";
+            require(db.addPurchase(earlier), "monthly earlier year fixture");
+            Purchase later;
+            later.date = QDate(2025, 2, 1); later.site = "Later";
+            later.euroCents = 30000; later.sats = 300000; later.txid = "monthly-later";
+            require(db.addPurchase(later), "monthly later month fixture");
+        }
+        for (auto language : {AppLanguage::Language::Italian, AppLanguage::Language::English}) {
+            const bool english = language == AppLanguage::Language::English;
+            QSettings settings("BTCPurchaseTracker", "BTCPurchaseTracker"); settings.clear();
+            settings.setValue("databaseFile", file); settings.sync();
+            AppLanguage::setCurrent(language);
+            MainWindow window; window.show(); QApplication::processEvents();
+            auto *search = window.findChild<QLineEdit *>();
+            QComboBox *yearFilter = nullptr;
+            for (auto *combo : window.findChildren<QComboBox *>())
+                if (combo->findData(2025) >= 0) yearFilter = combo;
+            require(search && yearFilter, "monthly filter controls");
+
+            const auto check = [&](int year, const QString &query, const QVector<MonthlySpend> &months) {
+                yearFilter->setCurrentIndex(yearFilter->findData(year));
+                search->setText(query); QApplication::processEvents();
+                bool seen = false, titleMatches = false, contextMatches = false;
+                bool chartMatches = false, closeWorks = false;
+                QTimer probe; probe.setSingleShot(true);
+                QObject::connect(&probe, &QTimer::timeout, [&] {
+                    auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+                    if (!dialog) return;
+                    seen = true;
+                    const QString expectedTitle = year == 0
+                        ? (english ? QStringLiteral("MONTHLY SPENDING — ALL YEARS") : QStringLiteral("SPESA MENSILE — TUTTI GLI ANNI"))
+                        : (english ? QStringLiteral("MONTHLY SPENDING — %1") : QStringLiteral("SPESA MENSILE — %1")).arg(year);
+                    const QString prefix = english ? QStringLiteral("Active search: ") : QStringLiteral("Ricerca attiva: ");
+                    contextMatches = query.trimmed().isEmpty();
+                    for (auto *label : dialog->findChildren<QLabel *>()) {
+                        if (label->text() == expectedTitle) titleMatches = true;
+                        if (label->text().startsWith(prefix))
+                            contextMatches = label->text() == prefix + query.trimmed()
+                                && label->textFormat() == Qt::PlainText;
+                    }
+                    auto *scroll = dialog->findChild<QScrollArea *>();
+                    if (scroll && scroll->widget()) {
+                        // Compare the actual filtered UI with independently specified
+                        // expected month amounts, using the same display component.
+                        MonthlySummary expected; expected.months = months;
+                        MonthlySummaryDialog reference(expected, year, currency, query.trimmed());
+                        auto *referenceScroll = reference.findChild<QScrollArea *>();
+                        if (referenceScroll && referenceScroll->widget()) {
+                            auto *actualChart = scroll->widget();
+                            auto *referenceChart = referenceScroll->widget();
+                            referenceChart->resize(actualChart->size());
+                            chartMatches = actualChart->grab().toImage() == referenceChart->grab().toImage();
+                        }
+                    }
+                    auto *buttons = dialog->findChild<QDialogButtonBox *>();
+                    if (buttons && buttons->button(QDialogButtonBox::Close)) {
+                        buttons->button(QDialogButtonBox::Close)->click();
+                        closeWorks = !dialog->isVisible();
+                    } else dialog->reject();
+                });
+                probe.start(0);
+                require(QMetaObject::invokeMethod(&window, "showMonthlySummary", Qt::DirectConnection), "open monthly summary");
+                require(seen && titleMatches && contextMatches, "monthly title and literal search context");
+                require(chartMatches, "monthly chart keeps filtered amounts, currency and theme");
+                require(closeWorks, "monthly Close button dismisses the dialog");
+            };
+
+            for (bool dark : {false, true}) {
+                AppTheme::setDark(dark);
+                check(0, {}, {{QDate(2024, 11, 1), 40000}, {QDate(2024, 12, 1), 0},
+                              {QDate(2025, 1, 1), 10000}, {QDate(2025, 2, 1), 30000}});
+                QVector<MonthlySpend> yearMonths;
+                for (int month = 1; month <= 12; ++month)
+                    yearMonths.append({QDate(2025, month, 1), month == 1 ? 10000 : (month == 2 ? 30000 : 0)});
+                check(2025, {}, yearMonths);
+                check(0, "  <b>needle</b>  ", {{QDate(2025, 1, 1), 10000}});
+                yearMonths[1].amountCents = 0;
+                check(2025, "  <b>needle</b>  ", yearMonths);
+                check(0, "no such monthly order", {});
+            }
+        }
+    }
+    AppTheme::setDark(false);
+    AppLanguage::setCurrent(AppLanguage::Language::English);
+    std::cout << "monthly summary filters (IT/EN x EUR/USD x light/dark) passed\n";
+}
+
 void numberAndDateLocalization(const QString &root) {
     QSettings settings("BTCPurchaseTracker", "BTCPurchaseTracker");
     const QDate date(2025, 12, 6);
@@ -621,6 +723,7 @@ int main(int argc, char **argv) {
         archiveFolderFlows(usd, root.path());
         const QString many = fixture(root.filePath("many"), AppCurrency::Currency::Euro, true);
         chartSelection(many, unrelated);
+        monthlySummaryFilters(root.path());
         std::cout << "UI tests passed\n";
     } catch (const std::exception &error) {
         std::cerr << error.what() << '\n'; return 1;

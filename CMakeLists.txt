@@ -21,6 +21,8 @@ add_executable(btc-purchase-tracker
     src/diagnosticlog.h
     src/mainwindow.cpp
     src/mainwindow.h
+    src/purchasepricechart.cpp
+    src/purchasepricechart.h
     src/startupdialog.cpp
     src/startupdialog.h
     src/folderpicker.h
@@ -36,6 +38,8 @@ add_executable(btc-purchase-tracker
     src/database.h
     src/monthlystats.cpp
     src/monthlystats.h
+    src/monthlysummarydialog.cpp
+    src/monthlysummarydialog.h
     src/searchfilter.cpp
     src/searchfilter.h
     src/csvutils.cpp

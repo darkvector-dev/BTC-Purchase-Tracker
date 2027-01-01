@@ -15,6 +15,9 @@
 #include <QAbstractButton>
 #include <QAction>
 #include <QComboBox>
+#include <QClipboard>
+#include <QDesktopServices>
+#include <QUrl>
 #include <QCryptographicHash>
 #include <QDir>
 #include <QDateEdit>
@@ -31,6 +34,7 @@
 #include <QMessageBox>
 #include <QMouseEvent>
 #include <QPushButton>
+#include <QPlainTextEdit>
 #include <QSettings>
 #include <QScrollArea>
 #include <QSqlQuery>
@@ -40,6 +44,15 @@
 #include <iostream>
 #include <limits>
 #include <stdexcept>
+
+// Intercept local-file launches so CI never starts the system image viewer.
+class ImageOpener : public QObject {
+    Q_OBJECT
+public:
+    QUrl opened;
+public slots:
+    void open(const QUrl &url) { opened = url; }
+};
 
 namespace {
 void require(bool condition, const char *description) {
@@ -71,6 +84,12 @@ QString fixture(const QString &folder, AppCurrency::Currency currency, bool many
         purchase.notes = i == 0 ? "unique needle" : "order details";
         purchase.txid = QStringLiteral("tx-%1").arg(i);
         purchase.screenshotSource = png;
+        purchase.paymentHash = QString::number(i + 1, 16).rightJustified(64, '0');
+        QFile json(QDir(folder).filePath("order.json"));
+        require(json.open(QIODevice::WriteOnly), "create JSON");
+        json.write("{\"order\":" + QByteArray::number(i) + "}");
+        json.close();
+        purchase.jsonSource = json.fileName();
         require(db.addPurchase(purchase), "fixture purchase");
     }
     return file;
@@ -193,8 +212,10 @@ void startupCase(const QString &kind, const QString &source, const QString &dest
     if (kind == "open" || kind == "remembered-file") require(file == existingFile, "renamed archive remembered");
     Database checked; require(checked.open(file), "reopen resulting archive");
     require(checked.currency() == expected, "persisted currency");
-    for (const auto &purchase : checked.purchases())
+    for (const auto &purchase : checked.purchases()) {
         if (!purchase.screenshot.isEmpty()) require(Attachments::verify(file, purchase.screenshot, nullptr), "restored screenshot");
+        if (kind.startsWith("zip-")) require(Attachments::verify(file, purchase.transactionJson, nullptr), "restored JSON");
+    }
     std::cout << "startup " << kind.toStdString() << " passed\n";
 }
 
@@ -232,6 +253,7 @@ void archiveFolderFlows(const QString &source, const QString &destination) {
     require(checked.currency() == AppCurrency::Currency::UsDollar && checked.purchases().size() == 1, "move preserves currency and records");
     const auto purchase = checked.purchases().first();
     require(Attachments::verify(target, purchase.screenshot, nullptr), "move includes screenshot");
+    require(Attachments::verify(target, purchase.transactionJson, nullptr), "move includes JSON");
     std::cout << "archive folder select/cancel/copy passed\n";
 }
 
@@ -251,6 +273,42 @@ QPoint pointAtX(QWidget *chart, int x) {
 void click(QWidget *widget, const QPoint &point, Qt::MouseButton which = Qt::LeftButton) {
     QMouseEvent event(QEvent::MouseButtonPress, point, widget->mapToGlobal(point), which, which, Qt::NoModifier);
     QApplication::sendEvent(widget, &event);
+}
+
+void checkAttachmentLinks(QTableWidget *table, int row, int order, const QString &file) {
+    auto *item = table->item(row, 9);
+    require(item && item->text() == "Screenshot · JSON", "two attachment links");
+    table->scrollToItem(item);
+    QApplication::processEvents();
+    const QRect cell = table->visualItemRect(item);
+    auto *viewport = table->viewport();
+    const auto activate = [viewport](const QPoint &pos) {
+        click(viewport, pos);
+        QMouseEvent release(QEvent::MouseButtonRelease, pos, viewport->mapToGlobal(pos),
+                            Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+        QApplication::sendEvent(viewport, &release);
+    };
+    ImageOpener opener;
+    QDesktopServices::setUrlHandler("file", &opener, "open");
+    activate(QPoint(cell.left() + cell.width() / 3, cell.center().y()));
+    QDesktopServices::unsetUrlHandler("file");
+    require(opener.opened.isLocalFile() && opener.opened.toLocalFile().endsWith(".png")
+        && QFileInfo(opener.opened.toLocalFile()).absolutePath() == QFileInfo(file).absoluteDir().filePath("Allegati"),
+        "screenshot link opens managed image");
+    bool correct = false;
+    QTimer driver;
+    QObject::connect(&driver, &QTimer::timeout, [&] {
+        auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+        if (!dialog) return;
+        auto *viewer = dialog->findChild<QPlainTextEdit *>("jsonViewer");
+        correct = viewer && viewer->isReadOnly()
+            && viewer->toPlainText() == QString("{\"order\":%1}").arg(order);
+        dialog->reject();
+    });
+    driver.start(10);
+    activate(QPoint(cell.right() - cell.width() / 6, cell.center().y()));
+    driver.stop();
+    require(correct, "JSON link opens the correct read-only document");
 }
 
 void chartSelection(const QString &file, const QString &invalidFile) {
@@ -297,6 +355,17 @@ void chartSelection(const QString &file, const QString &invalidFile) {
     invalid.stop();
     require(table->rowCount() == 35 && settings.value("databaseFile").toString() == file, "invalid switch keeps active archive");
     table->sortItems(1, Qt::DescendingOrder);
+    require(table->horizontalHeaderItem(7)->text() == "Payment Hash"
+        && table->horizontalHeaderItem(9)->text() == AppLanguage::text("Allegati", "Attachments"), "1.6 headers");
+    require(table->item(0, 7)->text().endsWith("23"), "hash follows sorted record");
+    table->setCurrentCell(0, 7);
+    QAction *copy = nullptr;
+    for (auto *action : table->actions())
+        if (action->shortcut() == QKeySequence(QKeySequence::Copy)) copy = action;
+    require(copy, "copy identifier shortcut");
+    copy->trigger();
+    require(QApplication::clipboard()->text() == QString(62, '0') + "23", "copy full sorted hash");
+    checkAttachmentLinks(table, 0, 34, file);
     const QPoint first = pointAtX(chart, 73);
     click(chart, first);
     require(table->currentItem() && table->currentItem()->data(Qt::UserRole).toLongLong() == 1, "select by ID after sorting");
@@ -341,6 +410,7 @@ void chartSelection(const QString &file, const QString &invalidFile) {
     require(search, "search field");
     search->setText("unique needle"); QApplication::processEvents();
     require(table->rowCount() == 1, "search updates chart and table");
+    checkAttachmentLinks(table, 0, 0, file);
     click(chart, pointAtX(chart, qRound((73.0 + chart->width() - 21.0) / 2.0)));
     require(table->currentItem()->data(Qt::UserRole).toLongLong() == 1, "filtered single point selects correct record");
     search->setText("no such order"); QApplication::processEvents();
@@ -488,6 +558,13 @@ void numberAndDateLocalization(const QString &root) {
             const QString file = QDir(folder).filePath("btc-purchase-tracker.sqlite");
             Purchase record; record.date = date; record.site = "Locale Exchange";
             record.euroCents = 123456; record.sats = 643000; record.txid = "locale-purchase";
+            record.paymentHash = QString(64, 'b');
+            record.jsonSource = QDir(folder).filePath("transaction.json");
+            {
+                QFile json(record.jsonSource);
+                require(json.open(QIODevice::WriteOnly), "open report JSON");
+                json.write("{\"internal-only\":123}");
+            }
             record.notes = "Order with; quotes \"and\"\nmultiple lines";
             {
                 Database db; require(db.open(file) && db.setCurrency(currency) && db.addPurchase(record), "create localization database");
@@ -597,6 +674,8 @@ void numberAndDateLocalization(const QString &root) {
                 require(empty.open(emptyFile) && empty.setCurrency(currency), "empty reimport archive");
                 const auto exported = CsvUtils::importFile(chosen, empty);
                 require(exported.errors.isEmpty() && exported.validRows.size() == 1 && exported.duplicateRows == 0
+                    && exported.validRows.first().paymentHash == record.paymentHash
+                    && !exported.validRows.first().jsonSource.isEmpty() && !autoBytes.contains("internal-only")
                     && exported.validRows.first().date == date && exported.validRows.first().notes == record.notes
                     && exported.validRows.first().euroCents == record.euroCents && exported.validRows.first().sats == record.sats,
                     "new CSV round trip retains exact values, multiline notes and skips TOTALS");
@@ -642,6 +721,9 @@ void previews() {
             dialog.grab().save(QDir(folder).filePath("welcome-" + suffix + ".png"));
             dialog.showCreatePage(); QApplication::processEvents();
             dialog.grab().save(QDir(folder).filePath("create-" + suffix + ".png"));
+            PurchaseDialog purchase(nullptr, AppCurrency::Currency::Euro);
+            purchase.show(); QApplication::processEvents();
+            purchase.grab().save(QDir(folder).filePath("purchase-" + suffix + ".png"));
         }
     }
     AppTheme::setDark(false);
@@ -709,7 +791,7 @@ int main(int argc, char **argv) {
         startupCase("open", {}, root.path(), renamed, AppCurrency::Currency::UsDollar);
         startupCase("remembered-folder", {}, root.path(), eur, AppCurrency::Currency::Euro);
         startupCase("remembered-folder", {}, root.path(), QDir(legacyFolder).filePath("btc-purchase-tracker.sqlite"), AppCurrency::Currency::Euro);
-        require(!QDir(legacyFolder).entryList({"*.pre-1.4.0-*.sqlite"}, QDir::Files).isEmpty(), "legacy pre-upgrade snapshot");
+        require(!QDir(legacyFolder).entryList({"*.pre-1.6.0-*.sqlite"}, QDir::Files).isEmpty(), "legacy pre-upgrade snapshot");
         startupCase("remembered-file", {}, root.path(), renamed, AppCurrency::Currency::UsDollar);
         startupCase("missing", {}, root.path(), renamed, AppCurrency::Currency::UsDollar);
         startupCase("zip-eur", zipEur, root.path(), eur, AppCurrency::Currency::Euro);
@@ -730,3 +812,5 @@ int main(int argc, char **argv) {
     }
     return 0;
 }
+
+#include "ui_tests.moc"

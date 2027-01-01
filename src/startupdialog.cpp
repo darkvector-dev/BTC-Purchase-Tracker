@@ -49,7 +49,7 @@ StartupDialog::StartupDialog(QWidget *parent, bool missingArchive) : QDialog(par
     outer->setContentsMargins(0, 0, 0, 0);
     auto *header = new QHBoxLayout;
     header->setContentsMargins(22, 14, 22, 8);
-    auto *appName = new QLabel("BTC Purchase Tracker  ·  1.5.1", this);
+    auto *appName = new QLabel("BTC Purchase Tracker  ·  1.6.0", this);
     header->addWidget(appName);
     header->addStretch();
     m_languageLabel = new QLabel(this);
@@ -257,7 +257,7 @@ void StartupDialog::applyLanguage() {
     m_question->setText(L("Come vuoi iniziare?", "How would you like to start?"));
     m_new->setText(L("Inizia un nuovo archivio\nÈ la prima volta? Parti da qui.", "Start a new archive\nFirst time here? Start with a new archive."));
     m_open->setText(L("Apri un archivio esistente\nRitrova gli acquisti che hai già registrato.", "Open an existing archive\nContinue with purchases you have already recorded."));
-    m_restore->setText(L("Ripristina un backup\nRecupera acquisti e screenshot da un file ZIP.", "Restore a backup\nRecover purchases and screenshots from a ZIP file."));
+    m_restore->setText(L("Ripristina un backup\nRecupera acquisti e allegati da un file ZIP.", "Restore a backup\nRecover purchases and attachments from a ZIP file."));
     m_local->setText(L("I tuoi dati restano sul tuo computer.", "Your data stays on your computer."));
     m_missing->setText(L("L’ultimo archivio non è disponibile. Se era su un disco esterno, collegalo e scegli Apri un archivio esistente, oppure ripristina un backup.",
         "Your last archive is unavailable. If it was on an external drive, reconnect it and choose Open an existing archive, or restore a backup."));

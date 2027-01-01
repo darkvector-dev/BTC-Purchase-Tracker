@@ -1,38 +1,27 @@
-# BTC Purchase Tracker v1.5.1
+# BTC Purchase Tracker v1.6.0
 
 ## English
 
-BTC Purchase Tracker 1.5.1 is a maintenance release that reorganizes the chart
-components to make future development easier to maintain.
+**Attachments and Lightning payments**
 
-- **A dedicated purchase-price chart component**, retaining hover information,
-  the average-price line, click-to-select behavior and the overlapping-purchase menu.
-- **A dedicated monthly-summary dialog**, retaining the selected year, active
-  search, archive currency and monthly spending chart.
-- **Additional UI regression scenarios** for monthly summaries in Italian/English,
-  EUR/USD and light/dark, including combined filters and empty search results.
+- Attach a screenshot and a transaction JSON file to the same purchase, or use either one independently. Click the file type in the **Attachments** column to open it.
+- View JSON locally as read-only text. The original bytes are preserved. Supported JSON documents are UTF-8 objects or arrays up to 16 MiB.
+- Record an optional **Payment Hash** next to **TX / Transaction ID**. Search and copy both identifiers. The editor warns about duplicates and CSV import skips matching rows.
+- Full ZIP backups, restore and folder changes include linked images and JSON documents. CSV and PDF exports show the hash and file references without embedding the attachments.
 
-All features introduced in 1.5.0 remain available. Existing archives and backups
-stay compatible: updating from 1.5.0 introduces no new database migration and
-requires no manual conversion. Purchase calculations, CSV conventions, full-backup
-format, notes and screenshot associations are retained.
+**Upgrading from 1.5.1** — Create and keep a full backup before updating. Existing archives are upgraded automatically. The new fields start empty. Old CSVs and ZIPs remain readable in 1.6.0. Use 1.6.0 or later on every computer using the updated archive. Version 1.5.1 cannot restore ZIPs containing JSON files.
+
+Review exports before attaching them. The application stores files and backups without encryption.
 
 ## Italiano
 
-BTC Purchase Tracker 1.5.1 è una versione di manutenzione che riorganizza i
-componenti grafici per facilitare lo sviluppo e la manutenzione futuri.
+**Allegati e pagamenti Lightning**
 
-- **Componente dedicato al grafico dei prezzi degli acquisti**, mantenendo
-  informazioni al passaggio del mouse, linea del prezzo medio, selezione della
-  riga al clic e menu per gli acquisti sovrapposti.
-- **Finestra dedicata al riepilogo mensile**, mantenendo anno selezionato,
-  ricerca attiva, valuta dell’archivio e grafico della spesa mensile.
-- **Ulteriori scenari di test automatico** del riepilogo mensile in
-  italiano/inglese, EUR/USD e tema chiaro/scuro, compresi filtri combinati e
-  ricerche senza risultati.
+- Collega allo stesso acquisto uno screenshot e un file JSON della transazione, insieme o separatamente. Clicca sul tipo di file nella colonna **Allegati** per aprirlo.
+- Consulta il JSON in locale in sola lettura. Il file originale viene conservato integralmente. Sono supportati oggetti e array JSON in UTF-8 fino a 16 MiB.
+- Registra il **Payment Hash** facoltativo accanto a **TX / ID transazione**. Puoi cercare e copiare entrambi gli identificativi. In fase di salvataggio compare un avviso per i duplicati, mentre l’importazione CSV salta le righe corrispondenti.
+- Backup ZIP, ripristino e cambio cartella includono immagini e JSON associati. CSV e PDF riportano il Payment Hash e i riferimenti ai file senza incorporare gli allegati.
 
-Restano disponibili tutte le funzionalità introdotte nella 1.5.0. Archivi e backup
-esistenti restano compatibili: passare dalla 1.5.0 non introduce nuove migrazioni
-del database e non richiede conversioni manuali. Restano invariati calcoli degli
-acquisti, convenzioni CSV, formato dei backup completi, note e associazioni agli
-screenshot.
+**Aggiornamento dalla 1.5.1** — Crea e conserva un backup completo prima di aggiornare. L’archivio viene aggiornato automaticamente e i nuovi campi sono inizialmente vuoti. La 1.6.0 legge i vecchi CSV e ZIP. Usa la 1.6.0 o una versione successiva su tutti i computer che aprono l’archivio aggiornato. La 1.5.1 non può ripristinare ZIP che contengono file JSON.
+
+Controlla i documenti prima di allegarli. Il programma conserva i file e i backup senza cifratura.

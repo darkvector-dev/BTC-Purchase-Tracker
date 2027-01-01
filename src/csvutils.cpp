@@ -340,7 +340,7 @@ bool writeFile(const QString &path, const QVector<Purchase> &rows,
     out << L("Data", "Date") << delimiter << L("Sito / exchange", "Site / exchange") << delimiter
         << (usd ? L("Dollari spesi (USD)", "USD spent") : L("Euro spesi", "Euro spent")) << delimiter
         << "BTC;Satoshi;" << L("TX / ID transazione", "TX / Transaction ID") << delimiter
-        << L("Note", "Notes") << ";Screenshot\n";
+        << L("Note", "Notes") << ";Screenshot;Payment Hash;JSON\n";
     auto fileBtc = [usd](qint64 sats) {
         QString value = satsToBtc(sats);
         if (!usd) value.replace('.', ',');
@@ -350,7 +350,9 @@ bool writeFile(const QString &path, const QVector<Purchase> &rows,
         out << p.date.toString(Qt::ISODate) << delimiter << csvEscape(p.site, delimiter) << delimiter
             << AppCurrency::plainAmount(p.euroCents, currency) << delimiter << fileBtc(p.sats) << delimiter
             << p.sats << delimiter << csvEscape(p.txid, delimiter) << delimiter
-            << csvEscape(p.notes, delimiter) << delimiter << csvEscape(p.screenshot, delimiter) << '\n';
+            << csvEscape(p.notes, delimiter) << delimiter << csvEscape(p.screenshot, delimiter)
+            << delimiter << csvEscape(p.paymentHash, delimiter)
+            << delimiter << csvEscape(p.transactionJson, delimiter) << '\n';
     }
     out << '\n' << L("TOTALI", "TOTALS") << ";;" << AppCurrency::plainAmount(totalAmount, currency)
         << delimiter << fileBtc(totalSats) << delimiter << totalSats << delimiter << '\n';
@@ -396,6 +398,8 @@ CsvImportResult importFile(const QString &path, const Database &db) {
     const int iTx   = find({"tx", "txid", "transaction id", "id transazione", "tx / id transazione", "tx / transaction id"});
 
     const int iNotes = find({"note", "notes"});
+    const int iHash = find({"payment hash", "payment_hash", "paymenthash"});
+    const int iJson = find({"json", "transaction_json", "transaction json", "file json"});
     const int iScreenshot = find({"screenshot"});
 
     const bool useUsd = db.currency() == AppCurrency::Currency::UsDollar;
@@ -420,7 +424,8 @@ CsvImportResult importFile(const QString &path, const Database &db) {
         return result;
     }
 
-    QSet<QString> seenTx;
+    QSet<QString> seenTx, seenHashes;
+    const QString sourceDatabase = QFileInfo(path).absoluteDir().filePath("btc-purchase-tracker.sqlite");
     const QDate minimumPurchaseDate(2009, 1, 3);
     const QDate maximumPurchaseDate = QDate::currentDate();
     int lineNo = 1;
@@ -450,7 +455,7 @@ CsvImportResult importFile(const QString &path, const Database &db) {
         const QString dateCell = get(iDate);
         const bool totalsLabel = dateCell.compare(QStringLiteral("TOTALI"), Qt::CaseInsensitive) == 0
             || dateCell.compare(QStringLiteral("TOTALS"), Qt::CaseInsensitive) == 0;
-        if (totalsLabel && get(iSite).isEmpty() && get(iTx).isEmpty())
+        if (totalsLabel && get(iSite).isEmpty() && get(iTx).isEmpty() && get(iHash).isEmpty())
             continue;
 
         Purchase p;
@@ -461,17 +466,22 @@ CsvImportResult importFile(const QString &path, const Database &db) {
             p.txid = QStringLiteral("");
         p.notes = iNotes >= 0 && iNotes < cells.size() ? cells[iNotes] : QStringLiteral("");
         p.screenshot = get(iScreenshot);
+        p.paymentHash = get(iHash).toLower();
+        p.transactionJson = get(iJson);
         QStringList rowErrors;
-        if (!p.screenshot.isEmpty()) {
-            if (!Attachments::validReference(p.screenshot)) {
-                rowErrors << L("riferimento screenshot non valido", "invalid screenshot reference");
-            } else {
-                const QString sourceDatabase = QFileInfo(path).absoluteDir().filePath("btc-purchase-tracker.sqlite");
-                QString attachmentError;
-                if (Attachments::verify(sourceDatabase, p.screenshot, &attachmentError))
-                    p.screenshotSource = Attachments::path(sourceDatabase, p.screenshot);
+        if (!validPaymentHash(p.paymentHash))
+            rowErrors << L("Payment Hash non valido (64 caratteri esadecimali)",
+                           "invalid Payment Hash (64 hexadecimal characters)");
+        const auto resolve = [&](const QString &ref, QString &source, Attachments::Kind kind) {
+            if (ref.isEmpty()) return;
+            if (!Attachments::validReference(ref, kind)) {
+                rowErrors << L("riferimento allegato non valido", "invalid attachment reference");
+            } else if (Attachments::verify(sourceDatabase, ref, nullptr)) {
+                source = Attachments::path(sourceDatabase, ref);
             }
-        }
+        };
+        resolve(p.screenshot, p.screenshotSource, Attachments::Kind::Image);
+        resolve(p.transactionJson, p.jsonSource, Attachments::Kind::Json);
         if (!p.date.isValid()) {
             rowErrors << L("data non valida", "invalid date");
         } else if (p.date < minimumPurchaseDate || p.date > maximumPurchaseDate) {
@@ -504,17 +514,17 @@ CsvImportResult importFile(const QString &path, const Database &db) {
                 rowErrors << L("i satoshi devono essere maggiori di zero", "satoshi must be greater than zero");
         }
 
-        if (!p.txid.isEmpty() && (db.txidExists(p.txid) || seenTx.contains(p.txid))) {
-            ++result.duplicateRows;
-            continue;
-        }
-        if (!p.txid.isEmpty()) seenTx.insert(p.txid);
-
         if (!rowErrors.isEmpty()) {
             result.errors << (AppLanguage::isEnglish()
                 ? QString("Row %1: %2").arg(lineNo).arg(rowErrors.join(", "))
                 : QString("Riga %1: %2").arg(lineNo).arg(rowErrors.join(", ")));
+        } else if ((!p.txid.isEmpty() && (seenTx.contains(p.txid) || db.txidExists(p.txid)))
+                   || (!p.paymentHash.isEmpty() && (seenHashes.contains(p.paymentHash)
+                                                    || db.paymentHashExists(p.paymentHash)))) {
+            ++result.duplicateRows;
         } else {
+            if (!p.txid.isEmpty()) seenTx.insert(p.txid);
+            if (!p.paymentHash.isEmpty()) seenHashes.insert(p.paymentHash);
             result.validRows.push_back(p);
         }
     }

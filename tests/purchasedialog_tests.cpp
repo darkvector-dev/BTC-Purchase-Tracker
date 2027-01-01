@@ -2,11 +2,17 @@
 
 #include <QApplication>
 #include <QDateEdit>
+#include <QFileDialog>
+#include <QTemporaryDir>
+#include <QPushButton>
+#include <QImage>
+#include <QLineEdit>
 #include <QMessageBox>
 #include <QTextStream>
 #include <QTimer>
 
 int main(int argc, char *argv[]) {
+    QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
     QApplication app(argc, argv);
     int failures = 0;
     const QDate today = QDate::currentDate();
@@ -47,6 +53,64 @@ int main(int argc, char *argv[]) {
             ++failures;
         }
     }
-    if (!failures) QTextStream(stdout) << "Purchase date dialog tests passed.\n";
+    QTemporaryDir root;
+    const auto json = root.filePath("order.json");
+    const auto png = root.filePath("order.png");
+    QFile file(json);
+    if (!file.open(QIODevice::WriteOnly) || file.write("{}") != 2) return 1;
+    file.close();
+    QImage image(20, 20, QImage::Format_RGB32);
+    image.fill(Qt::green);
+    if (!image.save(png)) return 1;
+    Purchase initial;
+    initial.date = today;
+    initial.euroCents = 100;
+    initial.sats = 10;
+    initial.site = "Example";
+    const auto select = [](PurchaseDialog &dialog, const char *name, const QString &path) {
+        QTimer::singleShot(10, &dialog, [path] {
+            auto *picker = qobject_cast<QFileDialog *>(QApplication::activeModalWidget());
+            if (!picker) return;
+            picker->selectFile(path);
+            if (auto *edit = picker->findChild<QLineEdit *>("fileNameEdit")) edit->setText(path);
+            QMetaObject::invokeMethod(picker, "accept", Qt::DirectConnection);
+        });
+        dialog.findChild<QPushButton *>(name)->click();
+    };
+    Database db;
+    if (!db.open(root.filePath("btc-purchase-tracker.sqlite"))) return 1;
+    for (bool cancel : {true, false}) {
+        PurchaseDialog dialog(nullptr, AppCurrency::Currency::Euro, &initial, db.filePath());
+        dialog.show();
+        select(dialog, "selectScreenshot", png);
+        select(dialog, "selectJSON", json);
+        if (!dialog.findChild<QPushButton *>("viewJSON")->isEnabled()
+            || !dialog.findChild<QPushButton *>("viewScreenshot")->isEnabled()) ++failures;
+        if (cancel) {
+            dialog.reject();
+            if (QDir(root.filePath("Allegati")).exists() || !db.purchases().isEmpty()) ++failures;
+            continue;
+        }
+        auto *hash = dialog.findChild<QLineEdit *>("purchasePaymentHash");
+        hash->setText("bad-hash");
+        QTimer::singleShot(10, [] {
+            if (auto *warning = qobject_cast<QMessageBox *>(QApplication::activeModalWidget())) warning->accept();
+        });
+        QMetaObject::invokeMethod(&dialog, "validateAndAccept", Qt::DirectConnection);
+        if (dialog.result() == QDialog::Accepted) ++failures;
+        hash->setText(" " + QString(64, 'D') + " ");
+        QMetaObject::invokeMethod(&dialog, "validateAndAccept", Qt::DirectConnection);
+        if (dialog.result() != QDialog::Accepted || !db.addPurchase(dialog.purchase())) return 1;
+        const auto saved = db.purchases().first();
+        if (saved.paymentHash != QString(64, 'd') || saved.transactionJson.isEmpty() || saved.screenshot.isEmpty()) ++failures;
+        PurchaseDialog edit(nullptr, AppCurrency::Currency::Euro, &saved, db.filePath());
+        edit.findChild<QPushButton *>("removeJSON")->click();
+        QMetaObject::invokeMethod(&edit, "validateAndAccept", Qt::DirectConnection);
+        if (edit.result() != QDialog::Accepted || !db.updatePurchase(edit.purchase())) return 1;
+        const auto updated = db.purchases().first();
+        if (!updated.transactionJson.isEmpty() || updated.screenshot != saved.screenshot
+            || updated.paymentHash != saved.paymentHash) ++failures;
+    }
+    if (!failures) QTextStream(stdout) << "Purchase dialog tests passed.\n";
     return failures ? 1 : 0;
 }

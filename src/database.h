@@ -19,7 +19,12 @@ struct Purchase {
     QString notes;
     QString screenshot; // Percorso relativo gestito, oppure vuoto.
     QString screenshotSource; // Solo durante il salvataggio, mai nel database.
+    QString paymentHash;
+    QString transactionJson; // Percorso relativo in Allegati.
+    QString jsonSource; // Solo durante il salvataggio.
 };
+
+bool validPaymentHash(const QString &value);
 
 class Database {
 public:
@@ -40,6 +45,7 @@ public:
     bool updatePurchase(const Purchase &p, QString *error = nullptr);
     bool deletePurchase(qint64 id, QString *error = nullptr);
     bool txidExists(const QString &txid, qint64 excludeId = -1) const;
+    bool paymentHashExists(const QString &hash, qint64 excludeId = -1) const;
     bool addPurchasesTransaction(const QVector<Purchase> &rows, QString *error = nullptr);
     QPair<qint64, qint64> totals(QString *error = nullptr) const; // valuta in centesimi, sats
 

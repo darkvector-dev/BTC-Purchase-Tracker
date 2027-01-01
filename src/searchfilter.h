@@ -14,7 +14,8 @@ enum class Field {
     Amount,
     Bitcoin,
     Transaction,
-    Notes
+    Notes,
+    PaymentHash
 };
 
 bool matches(

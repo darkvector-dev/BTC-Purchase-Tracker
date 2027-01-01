@@ -106,6 +106,8 @@ bool matches(
         return matchesBitcoin(purchase, trimmed);
     case Field::Transaction:
         return containsText(purchase.txid, trimmed);
+    case Field::PaymentHash:
+        return containsText(purchase.paymentHash, trimmed);
     case Field::Notes:
         return containsText(purchase.notes, trimmed);
     case Field::All:
@@ -114,6 +116,7 @@ bool matches(
             || matchesAmount(purchase, trimmed, currency)
             || matchesBitcoin(purchase, trimmed)
             || containsText(purchase.txid, trimmed)
+            || containsText(purchase.paymentHash, trimmed)
             || containsText(purchase.notes, trimmed);
     }
 

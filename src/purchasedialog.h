@@ -15,8 +15,11 @@ public:
     explicit PurchaseDialog(
         QWidget *parent,
         AppCurrency::Currency currency,
-        const Purchase *initial = nullptr
+        const Purchase *initial = nullptr,
+        const QString &databasePath = {}
     );
+    static void viewAttachment(QWidget *parent, const QString &databasePath,
+                               const QString &reference, const QString &source = {});
     Purchase purchase() const { return m_purchase; }
 
 private slots:
@@ -32,7 +35,7 @@ private:
     QLineEdit *m_sats{};
     QLineEdit *m_txid{};
     QPlainTextEdit *m_notes{};
-    QLabel *m_screenshotLabel{};
+    QLineEdit *m_paymentHash{};
     AppCurrency::Currency m_currency{AppCurrency::Currency::Euro};
     Purchase m_purchase;
 };

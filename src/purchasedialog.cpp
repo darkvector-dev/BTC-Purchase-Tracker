@@ -1,5 +1,9 @@
 #include "purchasedialog.h"
 #include "csvutils.h"
+#include "attachments.h"
+#include <QDesktopServices>
+#include <QFontDatabase>
+#include <QUrl>
 #include "language.h"
 #include "formatting.h"
 #include "inputnumbers.h"
@@ -27,7 +31,8 @@ QString L(const char *italian, const char *english) {
 PurchaseDialog::PurchaseDialog(
     QWidget *parent,
     AppCurrency::Currency currency,
-    const Purchase *initial
+    const Purchase *initial,
+    const QString &databasePath
 ) : QDialog(parent), m_currency(currency) {
     setWindowTitle(initial
         ? L("Modifica acquisto", "Edit purchase")
@@ -53,14 +58,18 @@ PurchaseDialog::PurchaseDialog(
     m_sats = new QLineEdit(this); m_sats->setObjectName("purchaseSats");
     m_sats->setPlaceholderText(L("es. 78489,696901", "e.g. 78489.696901"));
     m_txid = new QLineEdit(this);
+    m_txid->setObjectName("purchaseTxid");
+    m_txid->setPlaceholderText(L("Facoltativo", "Optional"));
+    m_paymentHash = new QLineEdit(this);
+    m_paymentHash->setObjectName("purchasePaymentHash");
+    m_paymentHash->setPlaceholderText(L("Lightning · 64 caratteri esadecimali (facoltativo)",
+                                        "Lightning · 64 hexadecimal characters (optional)"));
     m_notes = new QPlainTextEdit(this);
     m_notes->setObjectName("purchaseNotes");
     m_notes->setPlaceholderText(L(
         "ID ordine, coordinatore, metodo di pagamento, altri dettagli…",
         "Order ID, coordinator, payment method, other details…"));
     m_notes->setMaximumHeight(110);
-    m_screenshotLabel = new QLabel(this);
-    m_screenshotLabel->setWordWrap(true);
 
     if (initial) {
         m_purchase = *initial;
@@ -70,6 +79,7 @@ PurchaseDialog::PurchaseDialog(
         m_btc->setText(AppFormatting::btc(initial->sats, false));
         m_sats->setText(QString::number(initial->sats));
         m_txid->setText(initial->txid);
+        m_paymentHash->setText(initial->paymentHash);
         m_notes->setPlainText(initial->notes);
     }
 
@@ -85,51 +95,70 @@ PurchaseDialog::PurchaseDialog(
     form->addRow("BTC", m_btc);
     form->addRow("Satoshi", m_sats);
     form->addRow(L("TX / ID transazione", "TX / Transaction ID"), m_txid);
+    form->addRow("Payment Hash", m_paymentHash);
     form->addRow(L("Note", "Notes"), m_notes);
-    auto *screenshotButtons = new QHBoxLayout;
-    auto *attach = new QPushButton(L("Aggiungi screenshot…", "Add screenshot…"), this);
-    auto *remove = new QPushButton(L("Rimuovi associazione", "Remove association"), this);
-    remove->setToolTip(L(
-        "La copia già salvata nella cartella Allegati viene conservata.",
-        "The copy already saved in the Allegati folder is kept."));
-    screenshotButtons->addWidget(attach);
-    screenshotButtons->addWidget(remove);
-    form->addRow(L("Screenshot", "Screenshot"), m_screenshotLabel);
-    form->addRow(screenshotButtons);
-    const auto updateScreenshot = [this, remove] {
-        const QString selected = m_purchase.screenshotSource.isEmpty()
-            ? m_purchase.screenshot : m_purchase.screenshotSource;
-        QString label = L("Nessuno screenshot", "No screenshot");
-        if (!selected.isEmpty()) {
-            label = m_purchase.screenshotSource.isEmpty()
-                ? L("Screenshot salvato", "Saved screenshot")
-                : m_screenshotLabel->fontMetrics().elidedText(QFileInfo(selected).fileName(),
-                    Qt::ElideMiddle, 300);
-        }
-        m_screenshotLabel->setText(label);
-        m_screenshotLabel->setToolTip(selected);
-        remove->setEnabled(!selected.isEmpty());
+
+    const auto addAttachmentRow = [&](bool json, QString &reference, QString &source) {
+        auto *row = new QHBoxLayout;
+        auto *select = new QPushButton(this);
+        auto *view = new QPushButton(L("Apri", "Open"), this);
+        auto *remove = new QPushButton(L("Rimuovi", "Remove"), this);
+        const QString type = json ? "JSON" : "Screenshot";
+        select->setObjectName("select" + type);
+        view->setObjectName("view" + type);
+        remove->setObjectName("remove" + type);
+        remove->setToolTip(L("Rimuove il collegamento. La copia in Allegati viene conservata.",
+                             "Unlinks the file. The copy in Allegati is kept."));
+        row->addWidget(select, 1);
+        row->addWidget(view);
+        row->addWidget(remove);
+        form->addRow(json ? QString() : L("Allegati", "Attachments"), row);
+        const auto refresh = [=, &reference, &source] {
+            const bool attached = !reference.isEmpty() || !source.isEmpty();
+            select->setText(type + (attached ? L(" · Sostituisci…", " · Replace…")
+                                              : L(" · Aggiungi…", " · Add…")));
+            select->setToolTip(source.isEmpty() ? reference : QFileInfo(source).fileName().toHtmlEscaped());
+            view->setEnabled(attached);
+            remove->setEnabled(attached);
+        };
+        refresh();
+        connect(select, &QPushButton::clicked, this, [this, json, refresh, &reference, &source] {
+            const QString file = QFileDialog::getOpenFileName(this,
+                json ? L("Scegli file JSON", "Choose JSON file") : L("Scegli screenshot", "Choose screenshot"),
+                QString(), json ? "JSON (*.json *.JSON)"
+                                : L("Immagini (*.png *.jpg *.jpeg *.bmp)", "Images (*.png *.jpg *.jpeg *.bmp)"));
+            if (file.isEmpty()) return;
+            QString error;
+            if (json) {
+                if (QFileInfo(file).suffix().compare("json", Qt::CaseInsensitive) != 0
+                    || !Attachments::readJson(file, nullptr, &error)) {
+                    QMessageBox::warning(this, L("JSON non valido", "Invalid JSON"),
+                        error.isEmpty() ? L("Scegli un file .json.", "Choose a .json file.") : error);
+                    return;
+                }
+            } else {
+                const QStringList extensions{"png", "jpg", "jpeg", "bmp"};
+                if (!extensions.contains(QFileInfo(file).suffix().toLower()) || !QImageReader(file).canRead()) {
+                    QMessageBox::warning(this, L("Screenshot non valido", "Invalid screenshot"),
+                        L("Scegli un’immagine PNG, JPEG o BMP leggibile.", "Choose a readable PNG, JPEG or BMP image."));
+                    return;
+                }
+            }
+            reference.clear();
+            source = file;
+            refresh();
+        });
+        connect(view, &QPushButton::clicked, this, [this, databasePath, &reference, &source] {
+            viewAttachment(this, databasePath, reference, source);
+        });
+        connect(remove, &QPushButton::clicked, this, [refresh, &reference, &source] {
+            reference.clear();
+            source.clear();
+            refresh();
+        });
     };
-    updateScreenshot();
-    connect(attach, &QPushButton::clicked, this, [this, updateScreenshot] {
-        const QString source = QFileDialog::getOpenFileName(this,
-            L("Scegli screenshot", "Choose screenshot"), QString(),
-            L("Immagini (*.png *.jpg *.jpeg *.bmp)", "Images (*.png *.jpg *.jpeg *.bmp)"));
-        if (source.isEmpty()) return;
-        QImageReader reader(source);
-        if (!reader.canRead()) {
-            QMessageBox::warning(this, L("Screenshot non valido", "Invalid screenshot"),
-                L("Il file non è un'immagine leggibile.", "The file is not a readable image."));
-            return;
-        }
-        m_purchase.screenshotSource = source;
-        updateScreenshot();
-    });
-    connect(remove, &QPushButton::clicked, this, [this, updateScreenshot] {
-        m_purchase.screenshot.clear();
-        m_purchase.screenshotSource.clear();
-        updateScreenshot();
-    });
+    addAttachmentRow(false, m_purchase.screenshot, m_purchase.screenshotSource);
+    addAttachmentRow(true, m_purchase.transactionJson, m_purchase.jsonSource);
 
     auto *note = new QLabel(
         L(
@@ -200,6 +229,14 @@ void PurchaseDialog::validateAndAccept() {
     p.site = m_site->text().trimmed();
     p.txid = m_txid->text().trimmed();
     p.notes = m_notes->toPlainText();
+    p.paymentHash = m_paymentHash->text().trimmed().toLower();
+    if (!validPaymentHash(p.paymentHash)) {
+        QMessageBox::warning(this, "Payment Hash",
+            L("Inserisci 64 caratteri esadecimali (0–9, a–f) oppure lascia il campo vuoto.",
+              "Enter 64 hexadecimal characters (0–9, a–f) or leave this field empty."));
+        m_paymentHash->setFocus();
+        return;
+    }
 
     // Validate on save (also if the dialog stays open across midnight).
     // Do not clamp the editor: an old out-of-range record must remain visible
@@ -287,4 +324,40 @@ void PurchaseDialog::validateAndAccept() {
     }
     m_purchase = p;
     accept();
+}
+
+void PurchaseDialog::viewAttachment(QWidget *parent, const QString &databasePath,
+                                    const QString &reference, const QString &source) {
+    QString error;
+    if (source.isEmpty() && !Attachments::verify(databasePath, reference, &error)) {
+        QMessageBox::warning(parent, L("Allegato non disponibile", "Attachment unavailable"), error);
+        return;
+    }
+    const QString file = source.isEmpty() ? Attachments::path(databasePath, reference) : source;
+    if (!file.endsWith(".json", Qt::CaseInsensitive)) {
+        if (!QDesktopServices::openUrl(QUrl::fromLocalFile(file)))
+            QMessageBox::warning(parent, L("Errore apertura", "Open error"),
+                L("Impossibile aprire il visualizzatore di immagini.", "Unable to open the image viewer."));
+        return;
+    }
+    QByteArray bytes;
+    if (!Attachments::readJson(file, &bytes, &error)) {
+        QMessageBox::warning(parent, L("JSON non disponibile", "JSON unavailable"), error);
+        return;
+    }
+    QDialog viewer(parent);
+    viewer.setWindowTitle(L("JSON · Sola lettura", "JSON · Read only"));
+    viewer.resize(720, 480);
+    auto *layout = new QVBoxLayout(&viewer);
+    auto *text = new QPlainTextEdit(&viewer);
+    text->setObjectName("jsonViewer");
+    text->setReadOnly(true);
+    text->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    text->setPlainText(QString::fromUtf8(bytes));
+    layout->addWidget(text);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, &viewer);
+    buttons->button(QDialogButtonBox::Close)->setText(L("Chiudi", "Close"));
+    connect(buttons, &QDialogButtonBox::rejected, &viewer, &QDialog::reject);
+    layout->addWidget(buttons);
+    viewer.exec();
 }

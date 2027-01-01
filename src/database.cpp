@@ -5,13 +5,25 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QRegularExpression>
 #include <QSqlError>
 #include <QSqlQuery>
 #include <QTemporaryFile>
 #include <QUuid>
 
+bool validPaymentHash(const QString &value) {
+    static const QRegularExpression hex(QStringLiteral("^[a-fA-F0-9]{64}$"));
+    return value.isEmpty() || (value.size() == 64 && hex.match(value).hasMatch());
+}
+
 namespace {
-bool validatePositiveValues(const Purchase &purchase, QString *error) {
+bool validatePurchase(Purchase &purchase, QString *error) {
+    purchase.paymentHash = purchase.paymentHash.trimmed().toLower();
+    if (!validPaymentHash(purchase.paymentHash)) {
+        if (error) *error = AppLanguage::text("Payment Hash non valido. Usa 64 caratteri esadecimali.",
+                                              "Invalid Payment Hash. Use 64 hexadecimal characters.");
+        return false;
+    }
     if (purchase.euroCents <= 0) {
         if (error)
             *error = AppLanguage::text("L’importo dell’acquisto deve essere maggiore di zero.", "The purchase amount must be greater than zero.");
@@ -23,6 +35,18 @@ bool validatePositiveValues(const Purchase &purchase, QString *error) {
         return false;
     }
     return true;
+}
+
+void bindPurchase(QSqlQuery &q, const Purchase &p) {
+    q.bindValue(0, p.date.toString(Qt::ISODate));
+    q.bindValue(1, p.site);
+    q.bindValue(2, p.euroCents);
+    q.bindValue(3, p.sats);
+    q.bindValue(4, p.txid.isNull() ? QStringLiteral("") : p.txid);
+    q.bindValue(5, p.notes.isNull() ? QStringLiteral("") : p.notes);
+    q.bindValue(6, p.screenshot.isNull() ? QStringLiteral("") : p.screenshot);
+    q.bindValue(7, p.paymentHash.isNull() ? QStringLiteral("") : p.paymentHash);
+    q.bindValue(8, p.transactionJson.isNull() ? QStringLiteral("") : p.transactionJson);
 }
 }
 
@@ -249,7 +273,7 @@ bool Database::setCurrency(AppCurrency::Currency currency, QString *error) {
 QVector<Purchase> Database::purchases(QString *error) const {
     QVector<Purchase> out;
     QSqlQuery q(m_db);
-    if (!q.exec("SELECT id, purchase_date, site, euro_cents, sats, txid, notes, screenshot FROM purchases ORDER BY purchase_date DESC, id DESC")) {
+    if (!q.exec("SELECT id, purchase_date, site, euro_cents, sats, txid, notes, screenshot, payment_hash, transaction_json FROM purchases ORDER BY purchase_date DESC, id DESC")) {
         if (error) *error = q.lastError().text();
         return out;
     }
@@ -263,6 +287,8 @@ QVector<Purchase> Database::purchases(QString *error) const {
         p.txid = q.value(5).toString();
         p.notes = q.value(6).toString();
         p.screenshot = q.value(7).toString();
+        p.paymentHash = q.value(8).toString();
+        p.transactionJson = q.value(9).toString();
         out.push_back(p);
     }
     return out;
@@ -270,17 +296,11 @@ QVector<Purchase> Database::purchases(QString *error) const {
 
 bool Database::addPurchase(const Purchase &input, QString *error) {
     Purchase p = input;
-    if (!validatePositiveValues(p, error)) return false;
+    if (!validatePurchase(p, error)) return false;
     if (!Attachments::prepare(m_filePath, &p, error)) return false;
     QSqlQuery q(m_db);
-    q.prepare("INSERT INTO purchases (purchase_date, site, euro_cents, sats, txid, notes, screenshot) VALUES (?, ?, ?, ?, ?, ?, ?)");
-    q.addBindValue(p.date.toString(Qt::ISODate));
-    q.addBindValue(p.site);
-    q.addBindValue(p.euroCents);
-    q.addBindValue(p.sats);
-    q.addBindValue(p.txid.isNull() ? QStringLiteral("") : p.txid);
-    q.addBindValue(p.notes.isNull() ? QStringLiteral("") : p.notes);
-    q.addBindValue(p.screenshot.isNull() ? QStringLiteral("") : p.screenshot);
+    q.prepare("INSERT INTO purchases (purchase_date, site, euro_cents, sats, txid, notes, screenshot, payment_hash, transaction_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+    bindPurchase(q, p);
     if (!q.exec()) {
         if (error) *error = q.lastError().text();
         return false;
@@ -290,18 +310,12 @@ bool Database::addPurchase(const Purchase &input, QString *error) {
 
 bool Database::updatePurchase(const Purchase &input, QString *error) {
     Purchase p = input;
-    if (!validatePositiveValues(p, error)) return false;
+    if (!validatePurchase(p, error)) return false;
     if (!Attachments::prepare(m_filePath, &p, error)) return false;
     QSqlQuery q(m_db);
-    q.prepare("UPDATE purchases SET purchase_date=?, site=?, euro_cents=?, sats=?, txid=?, notes=?, screenshot=? WHERE id=?");
-    q.addBindValue(p.date.toString(Qt::ISODate));
-    q.addBindValue(p.site);
-    q.addBindValue(p.euroCents);
-    q.addBindValue(p.sats);
-    q.addBindValue(p.txid.isNull() ? QStringLiteral("") : p.txid);
-    q.addBindValue(p.notes.isNull() ? QStringLiteral("") : p.notes);
-    q.addBindValue(p.screenshot.isNull() ? QStringLiteral("") : p.screenshot);
-    q.addBindValue(p.id);
+    q.prepare("UPDATE purchases SET purchase_date=?, site=?, euro_cents=?, sats=?, txid=?, notes=?, screenshot=?, payment_hash=?, transaction_json=? WHERE id=?");
+    bindPurchase(q, p);
+    q.bindValue(9, p.id);
     if (!q.exec()) {
         if (error) *error = q.lastError().text();
         return false;
@@ -334,10 +348,19 @@ bool Database::txidExists(const QString &txid, qint64 excludeId) const {
     return q.exec() && q.next();
 }
 
+bool Database::paymentHashExists(const QString &hash, qint64 excludeId) const {
+    if (hash.trimmed().isEmpty()) return false;
+    QSqlQuery q(m_db);
+    q.prepare("SELECT 1 FROM purchases WHERE payment_hash = ? COLLATE NOCASE AND id<>? LIMIT 1");
+    q.addBindValue(hash.trimmed());
+    q.addBindValue(excludeId);
+    return q.exec() && q.next();
+}
+
 bool Database::addPurchasesTransaction(const QVector<Purchase> &input, QString *error) {
     QVector<Purchase> rows = input;
-    for (const auto &p : rows) {
-        if (!validatePositiveValues(p, error))
+    for (auto &p : rows) {
+        if (!validatePurchase(p, error))
             return false;
     }
     for (auto &p : rows) {
@@ -348,15 +371,9 @@ bool Database::addPurchasesTransaction(const QVector<Purchase> &input, QString *
         return false;
     }
     QSqlQuery q(m_db);
-    q.prepare("INSERT INTO purchases (purchase_date, site, euro_cents, sats, txid, notes, screenshot) VALUES (?, ?, ?, ?, ?, ?, ?)");
+    q.prepare("INSERT INTO purchases (purchase_date, site, euro_cents, sats, txid, notes, screenshot, payment_hash, transaction_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
     for (const auto &p : rows) {
-        q.bindValue(0, p.date.toString(Qt::ISODate));
-        q.bindValue(1, p.site);
-        q.bindValue(2, p.euroCents);
-        q.bindValue(3, p.sats);
-        q.bindValue(4, p.txid.isNull() ? QStringLiteral("") : p.txid);
-        q.bindValue(5, p.notes.isNull() ? QStringLiteral("") : p.notes);
-        q.bindValue(6, p.screenshot.isNull() ? QStringLiteral("") : p.screenshot);
+        bindPurchase(q, p);
         if (!q.exec()) {
             m_db.rollback();
             if (error) *error = q.lastError().text();
@@ -387,7 +404,8 @@ bool Database::migratePurchaseDetails(QString *error) {
         if (error) *error = columns.lastError().text();
         return false;
     }
-    QStringList missing{QStringLiteral("notes"), QStringLiteral("screenshot")};
+    QStringList missing{QStringLiteral("notes"), QStringLiteral("screenshot"),
+                        QStringLiteral("payment_hash"), QStringLiteral("transaction_json")};
     while (columns.next()) missing.removeAll(columns.value(1).toString());
     columns.finish();
     if (missing.isEmpty()) return true;
@@ -400,7 +418,7 @@ bool Database::migratePurchaseDetails(QString *error) {
     const bool containsPurchases = count.value(0).toLongLong() > 0;
     count.finish();
     if (containsPurchases) {
-        const QString backupPath = m_filePath + ".pre-1.4.0-"
+        const QString backupPath = m_filePath + ".pre-1.6.0-"
             + QUuid::createUuid().toString(QUuid::WithoutBraces) + ".sqlite";
         if (!backupTo(backupPath, error)) return false;
     }

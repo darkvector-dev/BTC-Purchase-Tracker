@@ -184,8 +184,8 @@ bool validDatabase(const QString &path) {
 
 bool backupError(QString *error) {
     if (error) *error = AppLanguage::text(
-        "Backup non riuscito. Controlla spazio, permessi e presenza degli screenshot. Gli ZIP devono essere creati dal tracker e inferiori a 4 GiB.",
-        "Backup operation failed. Check space, permissions and screenshot availability. ZIPs must be created by the tracker and smaller than 4 GiB.");
+        "Backup non riuscito. Controlla spazio, permessi e presenza degli allegati. Gli ZIP devono essere creati dal tracker e inferiori a 4 GiB.",
+        "Backup operation failed. Check space, permissions and attachment availability. ZIPs must be created by the tracker and smaller than 4 GiB.");
     return false;
 }
 }
@@ -207,7 +207,8 @@ bool FullBackup::create(const Database &database, const QString &destination, QS
     snapshot.close();
     QStringList names{QString::fromLatin1(databaseName)};
     for (const auto &p : rows)
-        if (!p.screenshot.isEmpty() && !names.contains(p.screenshot)) names.append(p.screenshot);
+        for (const auto &ref : {p.screenshot, p.transactionJson})
+            if (!ref.isEmpty() && !names.contains(ref)) names.append(ref);
     if (!writeZip(staging.path(), names, destination)) return backupError(error);
     return true;
 }
@@ -231,16 +232,16 @@ bool FullBackup::restore(const QString &source, const QString &parentFolder,
     if (error && !error->isEmpty()) return false;
     const bool zip = source.endsWith(".zip", Qt::CaseInsensitive);
     for (const auto &p : rows) {
-        if (!p.screenshot.isEmpty()) {
-            if (!Attachments::validReference(p.screenshot)) return backupError(error);
-            if (zip && !Attachments::verify(databasePath, p.screenshot, error)) return false;
-            if (!zip) {
-                QString attachmentError;
-                if (Attachments::verify(source, p.screenshot, &attachmentError)) {
-                    Purchase copy = p;
-                    copy.screenshotSource = Attachments::path(source, p.screenshot);
-                    if (!Attachments::prepare(databasePath, &copy, error)) return false;
-                }
+        if ((!p.screenshot.isEmpty() && !Attachments::validReference(p.screenshot, Attachments::Kind::Image))
+            || (!p.transactionJson.isEmpty() && !Attachments::validReference(p.transactionJson, Attachments::Kind::Json)))
+            return backupError(error);
+        for (const auto &ref : {p.screenshot, p.transactionJson}) {
+            if (ref.isEmpty()) continue;
+            if (zip) {
+                if (!Attachments::verify(databasePath, ref, error)) return false;
+            } else if (Attachments::verify(source, ref, nullptr)
+                       && !Attachments::copyReference(source, databasePath, ref, error)) {
+                return false;
             }
         }
     }

@@ -139,6 +139,117 @@ void exercise(AppCurrency::Currency currency) {
     expect(db.purchases().first().euroCents == p.euroCents, "failed update preserves purchase");
 }
 
+void lightning() {
+    QTemporaryDir root;
+    Database db;
+    QString error;
+    const auto file = root.filePath("btc-purchase-tracker.sqlite");
+    expect(db.open(file, &error) && db.setCurrency(AppCurrency::Currency::Euro), "open lightning fixture");
+    const auto json = root.filePath("order.JSON");
+    const auto image = root.filePath("order.png");
+    const QByteArray original = "{ \"order\": \"internal-only\", \"id\": 9007199254740993 }\r\n";
+    expect(write(image, "synthetic image bytes") && write(json, original), "write attachment sources");
+    Purchase p;
+    p.date = QDate(2025, 1, 1);
+    p.site = "Example";
+    p.euroCents = 123;
+    p.sats = 456;
+    p.paymentHash = QString(64, 'A');
+    p.jsonSource = json;
+    p.screenshotSource = image;
+    expect(db.addPurchase(p, &error), "add both attachments without TXID");
+    if (db.purchases().isEmpty()) return;
+    p = db.purchases().first();
+    const QString managed = Attachments::path(file, p.transactionJson);
+    expect(!p.screenshot.isEmpty() && p.transactionJson.endsWith(".json") && p.jsonSource.isEmpty()
+        && read(managed) == original, "preserve exact JSON bytes and store only the reference");
+    expect(p.paymentHash == QString(64, 'a') && db.paymentHashExists(QString(64, 'A'))
+        && !db.paymentHashExists(p.paymentHash, p.id) && !db.txidExists(p.paymentHash),
+        "hash normalization, edit exclusion and independent identifiers");
+    expect(PurchaseSearch::matches(p, "AAAAA", PurchaseSearch::Field::All, db.currency())
+        && PurchaseSearch::matches(p, "aaa", PurchaseSearch::Field::PaymentHash, db.currency())
+        && !PurchaseSearch::matches(p, "aaa", PurchaseSearch::Field::Transaction, db.currency()),
+        "global and dedicated hash search");
+    QFile::remove(json);
+    QFile::remove(image);
+    const auto csv = root.filePath("orders.csv");
+    expect(CsvUtils::writeFile(csv, {p}, db.currency(), &error)
+        && !read(csv).contains("internal-only"), "CSV omits JSON payload");
+    expect(CsvUtils::importFile(csv, db).duplicateRows == 1, "payment-only reimport");
+    QTemporaryDir dest;
+    Database other;
+    expect(other.open(dest.filePath("other.sqlite"), &error), "open CSV target");
+    const auto imported = CsvUtils::importFile(csv, other);
+    expect(imported.errors.isEmpty() && imported.validRows.size() == 1
+        && other.addPurchasesTransaction(imported.validRows, &error)
+        && read(Attachments::path(other.filePath(), p.transactionJson)) == original
+        && Attachments::verify(other.filePath(), p.screenshot, &error)
+        && other.paymentHashExists(p.paymentHash), "CSV copies both files and saves hash");
+    Purchase upper = p;
+    upper.paymentHash = upper.paymentHash.toUpper();
+    upper.txid = "independent";
+    Purchase invalid = upper;
+    invalid.paymentHash = QString(64, 'g');
+    expect(!db.updatePurchase(invalid, &error) && !db.addPurchasesTransaction({p, invalid}, &error)
+        && db.purchases().size() == 1, "reject malformed hash and entire invalid batch");
+    expect(CsvUtils::writeFile(csv, {invalid, upper, p}, db.currency(), &error), "write duplicates");
+    Database fresh;
+    expect(fresh.open(root.filePath("fresh.sqlite")), "open duplicate import");
+    const auto duplicate = CsvUtils::importFile(csv, fresh);
+    expect(duplicate.errors.size() == 1 && duplicate.duplicateRows == 1 && duplicate.validRows.size() == 1,
+        "invalid rows do not reserve IDs and case variants are duplicates");
+    invalid = p;
+    invalid.transactionJson = p.screenshot;
+    expect(!db.updatePurchase(invalid), "reject image in JSON field");
+    invalid = p;
+    invalid.screenshot = p.transactionJson;
+    expect(!db.updatePurchase(invalid), "reject JSON in image field");
+    invalid = p;
+    invalid.transactionJson = "../order.json";
+    expect(!db.updatePurchase(invalid), "reject unsafe JSON path");
+    invalid.transactionJson.clear();
+    invalid.jsonSource = json;
+    {
+        QFile tooLarge(json);
+        expect(tooLarge.open(QIODevice::WriteOnly) && tooLarge.resize(16 * 1024 * 1024 + 1), "large JSON fixture");
+        tooLarge.close();
+        expect(!Attachments::readJson(json, nullptr, &error), "reject oversized input");
+    }
+    expect(write(json, "{broken") && !db.updatePurchase(invalid)
+        && db.purchases().first().transactionJson == p.transactionJson, "invalid replacement keeps saved JSON");
+    const auto zip = root.filePath("both.zip");
+    expect(FullBackup::create(db, zip, &error), "backup both");
+    const QByteArray previous = read(zip);
+    QString folder;
+    expect(FullBackup::restore(zip, root.path(), &folder, &error), "restore both");
+    Database restored;
+    expect(restored.open(QDir(folder).filePath("btc-purchase-tracker.sqlite"))
+        && restored.paymentHashExists(p.paymentHash) && read(Attachments::path(restored.filePath(), p.transactionJson)) == original
+        && Attachments::verify(restored.filePath(), p.screenshot, &error), "both restored files and hash");
+    expect(write(managed, "{}") && !FullBackup::create(db, zip, &error)
+        && read(zip) == previous, "modified JSON preserves existing backup");
+    expect(QFile::remove(managed) && !FullBackup::create(db, zip, &error)
+        && read(zip) == previous, "missing JSON preserves existing backup");
+    expect(write(managed, original), "restore fixture bytes");
+    Purchase edit = p;
+    edit.txid = "on-chain";
+    edit.screenshot.clear();
+    expect(db.updatePurchase(edit) && db.purchases().first().screenshot.isEmpty()
+        && db.purchases().first().transactionJson == p.transactionJson
+        && db.purchases().first().txid == edit.txid && db.paymentHashExists(p.paymentHash),
+        "JSON only, both identifiers");
+    edit.transactionJson.clear();
+    edit.jsonSource = json;
+    expect(write(json, "[1,2]") && db.updatePurchase(edit)
+        && db.purchases().first().transactionJson != p.transactionJson, "replace JSON with array");
+    edit = db.purchases().first();
+    edit.transactionJson.clear();
+    expect(db.updatePurchase(edit) && db.purchases().first().transactionJson.isEmpty()
+        && read(managed) == original, "remove association only");
+    expect(FullBackup::create(db, zip, &error) && !read(zip).contains("internal-only"),
+        "backup omits unlinked JSON");
+}
+
 void migration() {
     QTemporaryDir root;
     const QString file = root.filePath("old.sqlite");
@@ -162,11 +273,11 @@ void migration() {
     auto rows = upgraded.purchases();
     expect(rows.size() == 1 && rows.first().notes.isEmpty() && rows.first().screenshot.isEmpty(),
            "old rows retain values and receive empty details");
-    const auto backups = QDir(root.path()).entryList({"*.pre-1.4.0-*.sqlite"}, QDir::Files);
+    const auto backups = QDir(root.path()).entryList({"*.pre-1.6.0-*.sqlite"}, QDir::Files);
     expect(backups.size() == 1, "exactly one premigration backup");
     upgraded.close();
     expect(upgraded.open(file, &error), "reopen migrated database");
-    expect(QDir(root.path()).entryList({"*.pre-1.4.0-*.sqlite"}, QDir::Files).size() == 1,
+    expect(QDir(root.path()).entryList({"*.pre-1.6.0-*.sqlite"}, QDir::Files).size() == 1,
            "migration idempotent");
 }
 }
@@ -177,6 +288,7 @@ int main(int argc, char **argv) {
     QSettings::setDefaultFormat(QSettings::IniFormat);
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settingsDirectory.path());
     migration();
+    lightning();
     exercise(AppCurrency::Currency::Euro);
     exercise(AppCurrency::Currency::UsDollar);
     return failures ? 1 : 0;

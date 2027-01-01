@@ -1,23 +1,21 @@
-# Release 1.5.1
+# Release 1.6.0
 
-## Final 1.5.1 build checks
+## Final build checks
 
-The maintainer reported successful manual Linux and Windows checks on the
-refactored candidate while it was labelled 1.5.0. Manual macOS verification is
-still pending. This is a report of manual checks, not a substitute for the final
-1.5.1 workflow results.
-
-- Build the final 1.5.1 commit and let all three workflows run their existing tests.
-- Confirm application version, welcome and About labels, macOS bundle version,
-  package filenames and BUILD-INFO agree on 1.5.1.
-- On the new Linux/Windows packages, perform a quick launch/version/archive/chart
-  check. Repeating the entire manual regression exercise is unnecessary for the
-  version/documentation-only delta when automatic tests pass and this check is clean.
-- Complete manual macOS launch, chart/filter and packaging checks on a real Mac.
-- Check the new monthly-summary regression scenarios in the UI test result:
-  IT/EN, EUR/USD, light/dark, year/search filters and empty results.
-- Confirm README separates the 1.5.1 maintenance changes from 1.5.0 features, and
-  release notes describe the 1.5.1 scope.
+- Build the same 1.6.0 revision on Linux x86_64, Windows x64 and macOS arm64.
+  Check all five CTest suites and launch the extracted packages on each platform.
+- Verify version labels in Welcome, About, the macOS bundle, BUILD-INFO and packages.
+- On a copy of a 1.5.1 archive, check currency, amounts, notes, TX/IDs, screenshots
+  and a single pre-upgrade SQLite snapshot. Restore a 1.5.1 ZIP separately.
+- Exercise all four combinations of screenshot and JSON. Sort and filter, then
+  click each link. Verify the system image viewer and the read-only JSON viewer.
+  Replace and remove each attachment independently and cancel an edit.
+- Exercise no identifier, TX/ID only, Payment Hash only and both. Check invalid
+  hashes, mixed case, copying, partial search, duplicate prompts and CSV skips.
+- Test missing and altered files, UTF-8 JSON, the 16 MiB limit and malformed input.
+  Verify that CSV, PDF and diagnostic logs do not include the JSON payload.
+- Restore a 1.6.0 ZIP and move an archive. Compare original and restored files
+  byte for byte and check both links with the original folder unavailable.
 
 ## Full regression reference
 
@@ -65,7 +63,7 @@ version labels and documentation.
   confirm the correct row is selected and scrolled into view. Test a single
   point, an empty chart, right clicks and overlapping points with the choice menu.
 - Run all three workflows from the same reviewed commit or tag. Their test steps must pass.
-- Confirm that old databases receive a pre-upgrade SQLite copy and retain all purchases after the notes/screenshot migration.
+- Confirm that old databases receive a pre-upgrade SQLite copy and retain all purchases after the purchase details migration.
 - Test every search mode in Italian and English, both alone and combined with the year filter.
 - Confirm that search results recalculate totals, averages, the price chart and the monthly chart.
 - Confirm that clearing the search restores every purchase for the selected year.
@@ -79,20 +77,20 @@ version labels and documentation.
 - Add/edit notes containing line breaks, quotes, semicolons and Unicode text; search them in IT/EN.
 - Attach a PNG/JPEG/BMP, cancel an edit, replace it and remove its association.
   Confirm single-click opening, missing-image handling and retained detached copies.
-- Create a full ZIP backup, restore it into a new folder, and open its screenshots.
+- Create a full ZIP backup, restore it into a new folder, and open both attachment types.
   Check both EUR and USD, and restore a pre-1.4.0 SQLite backup.
-- Move the database folder and verify all referenced screenshots at the destination.
-- Import an exported CSV with Allegati beside it, and again without the images.
-  Check the missing-image notice and confirm note text survives the round trip.
+- Move the database folder and verify all referenced attachments at the destination.
+- Import an exported CSV with Allegati beside it, and again without the files.
+  Check the missing-attachment notice and confirm note text survives the round trip.
 - Confirm a failed full backup preserves the previous ZIP.
 - Confirm all SHA-256 files against their corresponding download.
-- Create a draft GitHub Release and attach only these normal user downloads:
-  - `BTC-Purchase-Tracker-1.5.1-Windows-x64.zip`
-  - `BTC-Purchase-Tracker-1.5.1-Windows-x64.zip.sha256`
-  - `BTC-Purchase-Tracker-1.5.1-x86_64.AppImage`
-  - `BTC-Purchase-Tracker-1.5.1-x86_64.AppImage.sha256`
-  - `BTC-Purchase-Tracker-1.5.1-macOS-arm64.dmg`
-  - `BTC-Purchase-Tracker-1.5.1-macOS-arm64.dmg.sha256`
+- For the public release, keep each Actions download as an outer ZIP with
+  the package and its matching SHA-256 file inside. Check the exact filenames.
+  - BTC-Purchase-Tracker-1.6.0-Windows-x64.zip (portable ZIP inside)
+  - BTC-Purchase-Tracker-1.6.0-x86_64.zip (AppImage inside)
+  - BTC-Purchase-Tracker-1.6.0-macOS-arm64.zip (DMG inside)
+- Generate checksums.txt from those three final outer ZIPs. Verify both levels
+  independently and attach checksums.txt alongside the three ZIPs.
 - Preserve the Windows and macOS Qt Base and Qt SVG source archives emitted by Actions;
   publish them separately with the release or provide their exact source links.
 - Confirm that the Windows `BUILD-INFO.txt` lists Qt Base and Qt SVG and that the

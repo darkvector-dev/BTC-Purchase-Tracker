@@ -425,6 +425,132 @@ QByteArray readBytes(const QString &path) {
     return file.readAll();
 }
 
+QAbstractButton *messageButton(QMessageBox *message, QMessageBox::ButtonRole role) {
+    for (auto *button : message->buttons())
+        if (message->buttonRole(button) == role) return button;
+    return nullptr;
+}
+
+void exportChoices(const QString &root) {
+    enum class Choice { Cancel, CancelZip, SaveZip };
+    for (bool english : {false, true}) {
+        const auto folder = QDir(root).filePath(english ? "exports-en" : "exports-it");
+        const auto file = fixture(folder, AppCurrency::Currency::Euro);
+        QSettings settings("BTCPurchaseTracker", "BTCPurchaseTracker");
+        settings.clear();
+        settings.setValue("databaseFile", file);
+        settings.sync();
+        AppLanguage::setCurrent(english ? AppLanguage::Language::English : AppLanguage::Language::Italian);
+        AppTheme::setDark(english);
+        MainWindow window;
+        window.show();
+        QApplication::processEvents();
+        const auto automatic = QDir(folder).filePath("btc_purchase_tracker_autobackup.csv");
+        const auto initialCsv = readBytes(automatic);
+        for (const QString &format : {QString("CSV"), QString("PDF")}) {
+            const auto zip = QDir(folder).filePath(format + ".zip");
+            for (auto choice : {Choice::Cancel, Choice::CancelZip, Choice::SaveZip}) {
+                int warnings = 0, pickers = 0, completed = 0;
+                bool valid = true;
+                QTimer driver;
+                QObject::connect(&driver, &QTimer::timeout, [&] {
+                    auto *active = QApplication::activeModalWidget();
+                    if (auto *message = qobject_cast<QMessageBox *>(active)) {
+                        if (message->objectName() != "exportWarning") {
+                            ++completed;
+                            valid &= message->icon() == QMessageBox::Information;
+                            message->accept();
+                            return;
+                        }
+                        ++warnings;
+                        auto *cancel = messageButton(message, QMessageBox::RejectRole);
+                        auto *backup = messageButton(message, QMessageBox::ActionRole);
+                        auto *proceed = messageButton(message, QMessageBox::AcceptRole);
+                        valid &= warnings == 1 && !pickers && message->buttons().size() == 3
+                            && message->icon() == QMessageBox::Warning && message->text().contains(format)
+                            && message->informativeText().contains("JSON") && message->informativeText().contains("ZIP")
+                            && cancel && cancel == message->defaultButton() && cancel == message->escapeButton()
+                            && cancel->text() == (english ? "Cancel" : "Annulla")
+                            && backup && backup->text() == (english ? "Full backup" : "Backup completo")
+                            && proceed && proceed->text() == (english ? "Export " : "Esporta ") + format;
+                        const auto preview = qEnvironmentVariable("BTC_UI_PREVIEW_DIR");
+                        if (!preview.isEmpty() && choice == Choice::Cancel)
+                            message->grab().save(QDir(preview).filePath(format + (english ? "-en.png" : "-it.png")));
+                        if (!valid) message->reject();
+                        else if (choice == Choice::Cancel) cancel->click();
+                        else backup->click();
+                    } else if (auto *dialog = qobject_cast<QFileDialog *>(active)) {
+                        ++pickers;
+                        valid &= warnings == 1 && pickers == 1 && choice != Choice::Cancel
+                            && dialog->acceptMode() == QFileDialog::AcceptSave
+                            && dialog->selectedFiles().value(0).endsWith(".zip");
+                        if (!valid || choice == Choice::CancelZip) { dialog->reject(); return; }
+                        dialog->selectFile(zip);
+                        if (auto *edit = dialog->findChild<QLineEdit *>("fileNameEdit")) edit->setText(zip);
+                        QMetaObject::invokeMethod(dialog, "accept", Qt::DirectConnection);
+                    }
+                });
+                driver.start(10);
+                require(QMetaObject::invokeMethod(&window, format == "CSV" ? "exportCsv" : "exportPdf",
+                                                  Qt::DirectConnection), "open manual export");
+                driver.stop();
+                require(valid && warnings == 1 && pickers == (choice == Choice::Cancel ? 0 : 1)
+                    && completed == (choice == Choice::SaveZip ? 1 : 0), "export warning and ZIP routing");
+                require(readBytes(automatic) == initialCsv && QFile::exists(zip) == (choice == Choice::SaveZip),
+                        "cancel and ZIP leave automatic CSV unchanged");
+            }
+            QString restored, error;
+            require(FullBackup::restore(zip, folder, &restored, &error), "restore full backup from export warning");
+            Database db;
+            require(db.open(QDir(restored).filePath("btc-purchase-tracker.sqlite")) && db.checkIntegrity(),
+                    "restored database integrity");
+            const auto rows = db.purchases();
+            require(rows.size() == 1 && rows.first().sats == 100000, "restored purchase");
+            for (const auto &ref : {rows.first().screenshot, rows.first().transactionJson})
+                require(Attachments::verify(db.filePath(), ref, nullptr)
+                    && readBytes(Attachments::path(db.filePath(), ref)) == readBytes(Attachments::path(file, ref)),
+                    "restored screenshot and JSON match originals");
+        }
+    }
+    AppTheme::setDark(false);
+
+    // The reminder also applies to a purchase entered without any attachments.
+    const auto file = QDir(root).filePath("manual-only.sqlite");
+    {
+        Database db;
+        Purchase p;
+        p.site = "Manual"; p.date = QDate(2025,1,1); p.euroCents = 100; p.sats = 1500;
+        require(db.open(file) && db.setCurrency(AppCurrency::Currency::Euro) && db.addPurchase(p),
+                "create manual-only archive");
+    }
+    QSettings settings("BTCPurchaseTracker", "BTCPurchaseTracker");
+    settings.setValue("databaseFile", file);
+    settings.sync();
+    MainWindow window;
+    for (const char *method : {"exportCsv", "exportPdf"}) {
+        int warnings = 0, unexpected = 0;
+        QTimer driver;
+        QObject::connect(&driver, &QTimer::timeout, [&] {
+            auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            if (!dialog) return;
+            if (dialog->objectName() == "exportWarning") {
+                // Some platforms animate the button before closing the message.
+                if (warnings) return;
+                ++warnings;
+                QKeyEvent esc(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
+                QApplication::sendEvent(dialog, &esc);
+            } else {
+                ++unexpected;
+                dialog->reject();
+            }
+        });
+        driver.start(10);
+        require(QMetaObject::invokeMethod(&window, method, Qt::DirectConnection), "export manual-only archive");
+        driver.stop();
+        require(warnings == 1 && !unexpected, "Esc cancels export without opening a picker");
+    }
+}
+
 void archiveViews(const QString &root) {
     const auto file = fixture(QDir(root).filePath("archive-views"), AppCurrency::Currency::Euro);
     {
@@ -708,14 +834,23 @@ void numberAndDateLocalization(const QString &root) {
                 require(readBytes(legacyPath) == legacyBytes, "import does not rewrite legacy source");
 
                 QString chosen;
-                int exportErrors = 0;
+                int exportErrors = 0, warnings = 0;
                 QTimer exportDriver;
                 QObject::connect(&exportDriver, &QTimer::timeout, [&] {
                     if (auto *dialog = qobject_cast<QFileDialog *>(QApplication::activeModalWidget())) {
+                        if (warnings != (chosen.endsWith(".csv") ? 1 : 2)) ++exportErrors;
                         dialog->selectFile(chosen);
                         if (auto *edit = dialog->findChild<QLineEdit *>("fileNameEdit")) edit->setText(chosen);
                         QMetaObject::invokeMethod(dialog, "accept", Qt::DirectConnection);
                     } else if (auto *message = qobject_cast<QMessageBox *>(QApplication::activeModalWidget())) {
+                        if (message->objectName() == "exportWarning") {
+                            ++warnings;
+                            if (auto *proceed = messageButton(message, QMessageBox::AcceptRole)) {
+                                proceed->click();
+                                return;
+                            }
+                            ++exportErrors;
+                        }
                         if (message->icon() == QMessageBox::Critical) ++exportErrors;
                         message->accept();
                     }
@@ -737,7 +872,7 @@ void numberAndDateLocalization(const QString &root) {
                 chosen = QDir(folder).filePath(QStringLiteral("report-%1.pdf").arg(format));
                 require(QMetaObject::invokeMethod(&window, "exportPdf", Qt::DirectConnection), "localized PDF export");
                 exportDriver.stop();
-                require(exportErrors == 0 && readBytes(chosen).startsWith("%PDF"), "localized PDF generated");
+                require(exportErrors == 0 && warnings == 2 && readBytes(chosen).startsWith("%PDF"), "localized PDF generated");
                 const QString output = qEnvironmentVariable("BTC_LOCALE_OUTPUT_DIR");
                 if (!output.isEmpty()) {
                     QDir().mkpath(output);
@@ -860,6 +995,7 @@ int main(int argc, char **argv) {
         archiveFolderFlows(usd, root.path());
         const QString many = fixture(root.filePath("many"), AppCurrency::Currency::Euro, true);
         chartSelection(many, unrelated);
+        exportChoices(root.path());
         archiveViews(root.path());
         monthlySummaryFilters(root.path());
         std::cout << "UI tests passed\n";

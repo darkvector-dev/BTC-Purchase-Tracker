@@ -29,3 +29,10 @@ I file seguenti sono esempi sintetici nella cartella [tests/fixtures](tests/fixt
 6. Esegui **Archivio → Verifica integrità…**. Prova un backup ZIP e ripristinalo in una terza cartella. Apri i due allegati dalla tabella. Verifica specialmente su macOS l’apertura e l’annullamento delle finestre di selezione.
 
 Un JSON reale può contenere dati riservati, inclusa la preimage. Non inviarlo per segnalare problemi. Indica sistema, lingua, valuta, passaggio e risultato usando esempi fittizi.
+
+## Esportazioni manuali e backup
+
+1. Premi **Esporta CSV** e poi **Annulla**. Ripeti con **Esporta PDF** e il tasto Esc. In entrambi i casi la finestra deve chiudersi senza aprire il selettore di destinazione.
+2. Ripeti entrambe le esportazioni e scegli di continuare. Controlla che i documenti riportino i percorsi degli allegati e che il programma mostri l’avviso anche con soli acquisti senza allegati.
+3. Dall’avviso scegli **Backup completo**. Annulla la scelta dello ZIP e verifica che non riparta l’esportazione. Ripeti salvando lo ZIP, ripristinalo in una nuova cartella e apri sia lo screenshot sia il JSON.
+4. Modifica un acquisto e riapri l’archivio. Il CSV automatico deve aggiornarsi senza mostrare l’avviso di esportazione.

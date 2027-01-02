@@ -14,9 +14,10 @@ Check the amount and payment date yourself. The proposed date is when the price 
 
 - Paste a screenshot with **Paste**, Ctrl+V or Cmd+V. The PNG is written when you save.
 - Reuse site names suggested from the current archive.
-- Combine date ranges, attachment types and identifiers with year and search. Totals and charts follow the filters. CSV and PDF exports cover the full archive.
+- Combine date ranges, attachment types and identifiers with year and search. Totals and charts follow the filters. CSV and PDF exports list all purchases.
 - Compare spending, purchase count, satoshi, weighted price per BTC and share of spending under **Platforms**.
 - Run **Archive → Check integrity…** to check SQLite and report missing, altered or unlinked attachments and repeated identifiers. The check never repairs or deletes files.
+- Before each manual CSV or PDF export, a reminder explains that the file lists attachment paths without including the files themselves. Continue the export, switch to **Full backup** to create a ZIP, or **Cancel**. Automatic CSV updates remain silent.
 
 **Upgrading from 1.6.0** — Create a full ZIP backup and close the previous version. Version 1.7.0 uses the same settings and reopens the last archive if it is available. The SQLite schema and ZIP format are unchanged. Opening an archive refreshes its automatic CSV.
 
@@ -34,9 +35,10 @@ Verifica importo e data dell’accredito. La data proposta indica quando è stat
 
 - Incolla uno screenshot con **Incolla**, Ctrl+V o Cmd+V. Il programma scrive il PNG al salvataggio.
 - Riutilizza i nomi dei siti suggeriti dall’archivio corrente.
-- Combina intervallo di date, tipo di allegato e identificativi con anno e ricerca. Totali e grafici seguono i filtri. CSV e PDF comprendono l’intero archivio.
+- Combina intervallo di date, tipo di allegato e identificativi con anno e ricerca. Totali e grafici seguono i filtri. CSV e PDF riportano tutti gli acquisti.
 - Apri **Piattaforme** per confrontare spesa, numero di acquisti, satoshi, prezzo medio ponderato per BTC e percentuale della spesa.
 - Usa **Archivio → Verifica integrità…** per controllare SQLite e individuare allegati mancanti, modificati o scollegati e identificativi ripetuti. Il controllo non modifica né elimina file.
+- Prima di ogni esportazione manuale in CSV o PDF, un avviso ricorda che il documento riporta i percorsi degli allegati senza includere i file. Puoi proseguire, scegliere **Backup completo** per creare uno ZIP oppure premere **Annulla**. Il CSV automatico continua ad aggiornarsi senza avvisi.
 
 **Aggiornamento dalla 1.6.0** — Crea un backup ZIP completo e chiudi la versione precedente. La 1.7.0 riutilizza le preferenze e riapre l’ultimo archivio se disponibile. Lo schema SQLite e il formato ZIP restano invariati. All’apertura dell’archivio il programma aggiorna il CSV automatico.
 

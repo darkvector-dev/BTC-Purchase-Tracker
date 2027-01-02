@@ -1795,6 +1795,33 @@ void MainWindow::showMonthlySummary() {
     dialog.exec();
 }
 
+bool MainWindow::confirmExport(const QString &format) {
+    QMessageBox prompt(this);
+    prompt.setObjectName("exportWarning");
+    prompt.setIcon(QMessageBox::Warning);
+    prompt.setWindowTitle(L("Esporta %1", "Export %1").arg(format));
+    prompt.setText(L("Il file %1 non è un backup completo.",
+                     "The %1 file is not a full backup.").arg(format));
+    prompt.setInformativeText(L(
+        "Il file riporta i riferimenti agli allegati, ma non contiene gli screenshot né i file JSON.\n\n"
+        "Per salvare il database e tutti gli allegati collegati in uno ZIP, scegli Backup completo. "
+        "Puoi farlo anche da Archivio → Crea backup completo…",
+        "The file lists attachment paths but does not include screenshots or JSON files.\n\n"
+        "Choose Full backup to save the database and all linked attachments in a ZIP file. "
+        "You can also use Archive → Create full backup…"
+    ));
+    auto *proceed = prompt.addButton(L("Esporta %1", "Export %1").arg(format), QMessageBox::AcceptRole);
+    auto *backup = prompt.addButton(m_backupButton->text(), QMessageBox::ActionRole);
+    auto *cancel = prompt.addButton(L("Annulla", "Cancel"), QMessageBox::RejectRole);
+    prompt.setDefaultButton(cancel);
+    prompt.setEscapeButton(cancel);
+    prompt.exec();
+
+    if (prompt.clickedButton() == backup)
+        backupDatabase();
+    return prompt.clickedButton() == proceed;
+}
+
 void MainWindow::exportCsv() {
     const auto rows = m_db.purchases();
     if (rows.isEmpty()) {
@@ -1805,6 +1832,8 @@ void MainWindow::exportCsv() {
         );
         return;
     }
+
+    if (!confirmExport("CSV")) return;
 
     const QString defaultName = AppLanguage::isEnglish()
         ? QStringLiteral("btc_purchases.csv")
@@ -1844,6 +1873,8 @@ void MainWindow::exportPdf() {
         );
         return;
     }
+
+    if (!confirmExport("PDF")) return;
 
     const QString defaultName = AppLanguage::isEnglish()
         ? QStringLiteral("btc_purchases.pdf")

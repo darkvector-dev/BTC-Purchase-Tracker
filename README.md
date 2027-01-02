@@ -21,9 +21,10 @@ It is designed to work without accounts, cloud services or wallet connections: y
 - **New purchase** still opens for manual entry. **Fill from JSON…** previews a RoboSats purchase and lets you select individual fields. **JSON · Add…** only attaches a file.
 - Paste a screenshot with **Paste**, Ctrl+V or Cmd+V. The PNG stays in memory until you save.
 - The site field suggests names from the current archive. You can always type a new one.
-- Combine **Filters…** with year and search to narrow results by attachments, identifiers and inclusive dates. Totals, the chart and summaries follow the selection. CSV and PDF exports still cover the entire archive.
+- Combine **Filters…** with year and search to narrow results by attachments, identifiers and inclusive dates. Totals, the chart and summaries follow the selection. CSV and PDF exports still list all purchases.
 - **Platforms** groups names regardless of case, showing purchase count, amount spent, satoshi, weighted price per BTC and share of spending.
 - **Archive → Check integrity…** checks SQLite, linked files and repeated identifiers across the entire archive. It reports missing or altered files and unlinked tracker files without deleting or repairing anything. A file may belong to another database in the same folder.
+- Before each manual CSV or PDF export, a reminder explains that the file lists attachment paths without including the files themselves. Continue the export, switch to **Full backup** to create a ZIP, or **Cancel**. Automatic CSV updates remain silent.
 
 **Italiano**
 
@@ -32,9 +33,10 @@ It is designed to work without accounts, cloud services or wallet connections: y
 - **Nuovo acquisto** si apre pronto per la compilazione manuale. **Compila da JSON…** mostra l’anteprima di un acquisto RoboSats e permette di scegliere i singoli campi. **JSON · Aggiungi…** allega il file senza compilare nulla.
 - Incolla uno screenshot con **Incolla**, Ctrl+V o Cmd+V. Il PNG rimane in memoria fino al salvataggio.
 - Il campo sito suggerisce i nomi già usati nell’archivio corrente. Puoi sempre scrivere un nome nuovo.
-- Combina **Filtri…**, anno e ricerca per selezionare allegati, identificativi e intervallo di date con estremi inclusi. Totali, grafico e riepiloghi seguono la selezione. CSV e PDF continuano a esportare l’intero archivio.
+- Combina **Filtri…**, anno e ricerca per selezionare allegati, identificativi e intervallo di date con estremi inclusi. Totali, grafico e riepiloghi seguono la selezione. CSV e PDF continuano a riportare tutti gli acquisti.
 - **Piattaforme** raggruppa i nomi ignorando maiuscole e minuscole. Mostra numero di acquisti, spesa, satoshi, prezzo medio ponderato per BTC e percentuale della spesa.
 - **Archivio → Verifica integrità…** controlla SQLite, allegati e identificativi ripetuti in tutto l’archivio. Segnala file mancanti, modificati o senza collegamento, senza correggere né eliminare dati. Un file può appartenere a un altro database nella stessa cartella.
+- Prima di ogni esportazione manuale in CSV o PDF, un avviso ricorda che il documento riporta i percorsi degli allegati senza includere i file. Puoi proseguire, scegliere **Backup completo** per creare uno ZIP oppure premere **Annulla**. Il CSV automatico continua ad aggiornarsi senza avvisi.
 
 <details>
 <summary>Previous releases / Versioni precedenti</summary>
@@ -578,6 +580,18 @@ Files are copied on save. Cancelling leaves the archive unchanged. After a succe
 
 Replacing or unlinking a file, or deleting a purchase, leaves the old copy on disk. A failed save can also leave an unlinked file. **Reset application** keeps **Allegati**, manual backups and exports. A full ZIP includes only files linked to purchases in its database snapshot.
 
+### Export or back up your archive
+
+**Export CSV** and **Export PDF** show a reminder before the save dialog, even if no purchase has attachments. Both formats list the paths of linked screenshots and JSON files. To keep the files too, choose a full ZIP backup.
+
+| Choice | Result |
+| --- | --- |
+| **Export CSV** or **Export PDF** | Choose where to save the requested document. |
+| **Full backup** | Choose where to save a ZIP containing the database and all linked attachments. Cancelling the ZIP dialog also stops the original export. |
+| **Cancel** or Esc | Close the reminder without creating a file. |
+
+You can also create the ZIP directly from **Archive → Create full backup…**. The automatic CSV updates without this reminder.
+
 ### Full backup and restore
 
 On the welcome screen, including after an application reset, choose **Restore a
@@ -782,6 +796,18 @@ Puoi provare l’[esempio Lightning](tests/fixtures/order1001-summary.json) e l�
 | `Allegati/<sha256>.json` | Documento originale della transazione |
 
 Il programma copia gli allegati al salvataggio. Se annulli, l’archivio rimane invariato. Dopo aver salvato puoi spostare i file di origine. Mantieni **Allegati** accanto al database e lascia invariati i nomi delle copie gestite. Se un file manca o è stato modificato, un avviso ti invita a ricollegarlo da **Modifica acquisto**.
+
+### Esportazione o backup
+
+**Esporta CSV** ed **Esporta PDF** mostrano un avviso prima della scelta del percorso, anche se nessun acquisto ha allegati. Entrambi i formati riportano i percorsi degli screenshot e dei JSON collegati. Per conservare anche i file, scegli il backup ZIP.
+
+| Scelta | Risultato |
+| --- | --- |
+| **Esporta CSV** o **Esporta PDF** | Scegli dove salvare il documento richiesto. |
+| **Backup completo** | Scegli dove salvare uno ZIP con il database e tutti gli allegati collegati. Se annulli il salvataggio dello ZIP, si interrompe anche l’esportazione iniziale. |
+| **Annulla** o Esc | Chiudi l’avviso senza creare file. |
+
+Puoi anche creare lo ZIP direttamente da **Archivio → Crea backup completo…**. L’aggiornamento del CSV automatico avviene senza questo avviso.
 
 ### Backup completo e ripristino
 

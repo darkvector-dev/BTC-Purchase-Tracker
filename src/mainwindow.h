@@ -52,6 +52,7 @@ private:
     bool openDatabaseAt(const QString &folder, bool remember = true);
     bool openDatabaseFile(const QString &path, bool remember = true,
                           std::optional<AppCurrency::Currency> newCurrency = std::nullopt);
+    bool confirmExport(const QString &format);
     bool confirmIdentifiers(const Purchase &purchase);
     void buildUi();
     void applyLanguage();

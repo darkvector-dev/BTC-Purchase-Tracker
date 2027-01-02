@@ -2,6 +2,9 @@
 
 ## Upgrade and feature checks
 
+- Update both README.md and RELEASE_NOTES.md in English and Italian for each release change. Check the version, menu labels, package names and documented behavior against the build.
+- Test the CSV and PDF warning with and without linked files. Try export, Cancel, Esc and Full backup. Cancel the ZIP picker once, then save and restore a ZIP and verify both attachment types. Check that the warning never appears during automatic CSV updates.
+
 - In a test profile, restore a 1.6.0 ZIP into an empty folder. Close 1.6.0 and verify that 1.7.0 reopens the same test archive with the saved language, date format and theme.
 - Follow [TEST_IT.md](TEST_IT.md). Exercise manual entry, plain attachment, RoboSats preview, cancel, existing values, attaching or discarding the original and reopening a 1.6.0 attachment. Confirm sales and mismatched currencies are blocked.
 - Check clipboard text and images, replacement confirmation, shortcuts on each OS, site suggestions, combined filters, platform totals and read-only integrity reporting. On macOS exercise both file and folder selection.

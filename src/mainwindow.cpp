@@ -1,3 +1,4 @@
+#include "archiveviews.h"
 #include "mainwindow.h"
 #include "attachments.h"
 #include "backup.h"
@@ -206,7 +207,7 @@ private:
 
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     AppFormatting::loadDateFormat();
-    setWindowTitle("BTC Purchase Tracker");
+    setWindowTitle("BTC Purchase Tracker · 1.7.0");
     resize(1220, 880);
     buildUi();
     restoreUiState();
@@ -417,6 +418,8 @@ bool MainWindow::openDatabaseFile(const QString &filePath, bool remember,
     // valuta è nota aggiorniamo immediatamente tutte le etichette.
     {
         QSignalBlocker searchBlocker(m_searchField), yearBlocker(m_yearFilter);
+        m_advanced = {};
+        m_siteNames.clear();
         m_searchField->clear();
         m_yearFilter->setCurrentIndex(0);
     }
@@ -497,7 +500,7 @@ void MainWindow::buildUi() {
     m_searchMode->setMinimumWidth(125);
 
     m_searchField = new QLineEdit(this);
-    m_searchField->setMinimumWidth(250);
+    m_searchField->setMinimumWidth(165);
     m_searchField->setClearButtonEnabled(true);
 
     m_resultsLabel = new QLabel(this);
@@ -507,12 +510,47 @@ void MainWindow::buildUi() {
     filterRow->addWidget(m_filterLabel);
     filterRow->addWidget(m_yearFilter);
     filterRow->addWidget(m_monthlySummaryButton);
+    m_platformButton = new QPushButton(this);
+    m_platformButton->setObjectName("platformButton");
+    filterRow->addWidget(m_platformButton);
+    m_advancedButton = new QPushButton(this);
+    m_advancedButton->setObjectName("advancedButton");
+    filterRow->addWidget(m_advancedButton);
     filterRow->addStretch();
     filterRow->addWidget(m_searchLabel);
     filterRow->addWidget(m_searchMode);
     filterRow->addWidget(m_searchField);
     filterRow->addWidget(m_resultsLabel);
     outer->addLayout(filterRow);
+    auto *activeRow = new QHBoxLayout;
+    m_filterSummary = new QLabel(this);
+    m_filterSummary->setWordWrap(true);
+    m_clearFilters = new QPushButton(this);
+    m_clearFilters->setObjectName("clearAdvanced");
+    activeRow->addWidget(m_filterSummary, 1);
+    activeRow->addWidget(m_clearFilters);
+    outer->addLayout(activeRow);
+    connect(m_advancedButton, &QPushButton::clicked, this, [this] {
+        if (ArchiveViews::editFilters(this, m_advanced)) refresh();
+    });
+    connect(m_clearFilters, &QPushButton::clicked, this, [this] {
+        m_advanced = {};
+        refresh();
+    });
+    connect(m_platformButton, &QPushButton::clicked, this, [this] {
+        QString error;
+        const auto all = m_db.purchases(&error);
+        if (!error.isEmpty()) {
+            QMessageBox::critical(this, L("Errore database", "Database error"), error);
+            return;
+        }
+        QStringList context{m_yearFilter->currentText()};
+        if (!m_searchField->text().trimmed().isEmpty())
+            context << m_searchMode->currentText() + " · " + m_searchField->text().trimmed();
+        if (m_advanced.active()) context << ArchiveViews::describe(m_advanced);
+        ArchiveViews::showPlatforms(this, filteredPurchases(all, m_yearFilter->currentData().toInt()),
+                                    m_db.currency(), context.join(" · "));
+    });
 
     auto *chartBox = new QFrame(this);
     chartBox->setFrameShape(QFrame::NoFrame);
@@ -604,6 +642,10 @@ void MainWindow::buildUi() {
     m_fullBackupAction = m_databaseMenu->addAction(QString(), this, &MainWindow::backupDatabase);
     m_showPathAction = m_databaseMenu->addAction(QString(), this, &MainWindow::showDatabasePath);
     m_changeFolderAction = m_databaseMenu->addAction(QString(), this, &MainWindow::changeDatabaseFolder);
+    m_integrityAction = m_databaseMenu->addAction(QString(), this, [this] {
+        ArchiveViews::showIntegrity(this, m_db);
+    });
+    m_integrityAction->setObjectName("integrityAction");
     m_restoreBackupAction = m_databaseMenu->addAction(QString(), this, &MainWindow::restoreBackup);
 
     m_settingsMenu = menuBar()->addMenu(QString());
@@ -742,6 +784,10 @@ void MainWindow::applyLanguage() {
 
     m_filterLabel->setText(L("Anno:", "Year:"));
     m_yearFilter->setToolTip(L("Filtra la tabella e i totali per anno", "Filter the table and totals by year"));
+    m_platformButton->setText(L("Piattaforme", "Platforms"));
+    m_advancedButton->setText(L("Filtri…", "Filters…"));
+    m_clearFilters->setText(L("Azzera filtri avanzati", "Clear advanced filters"));
+    m_integrityAction->setText(L("Verifica integrità…", "Check integrity…"));
     m_monthlySummaryButton->setText(L("Riepilogo mensile", "Monthly summary"));
     m_monthlySummaryButton->setToolTip(L(
         "Mostra la spesa totale per ogni mese",
@@ -1167,7 +1213,7 @@ void MainWindow::showSupport() {
 
 void MainWindow::showAbout() {
     QDialog dialog(this);
-    dialog.setWindowTitle("BTC Purchase Tracker");
+    dialog.setWindowTitle("BTC Purchase Tracker · 1.7.0");
     dialog.setModal(true);
     dialog.setMinimumWidth(500);
 
@@ -1182,7 +1228,7 @@ void MainWindow::showAbout() {
     title->setFont(titleFont);
     title->setAlignment(Qt::AlignCenter);
 
-    auto *version = new QLabel(L("Versione 1.6.0", "Version 1.6.0"), &dialog);
+    auto *version = new QLabel(L("Versione 1.7.0", "Version 1.7.0"), &dialog);
     version->setAlignment(Qt::AlignCenter);
 
     auto *description = new QLabel(
@@ -1306,6 +1352,10 @@ void MainWindow::refresh() {
 
     selectedYear = m_yearFilter->currentData().toInt();
 
+    m_siteNames = ArchiveAnalysis::suggestions(allRows);
+    m_filterSummary->setText(ArchiveViews::describe(m_advanced));
+    m_filterSummary->setVisible(m_advanced.active());
+    m_clearFilters->setVisible(m_advanced.active());
     QVector<Purchase> rows = filteredPurchases(allRows, selectedYear);
 
     qint64 amountCents = 0;
@@ -1322,8 +1372,7 @@ void MainWindow::refresh() {
             ++purchasesInSelectedYear;
     }
 
-    const bool searchActive = m_searchField
-        && !m_searchField->text().trimmed().isEmpty();
+    const bool searchActive = m_advanced.active() || !m_searchField->text().trimmed().isEmpty();
     const auto purchaseCountText = [](int count) {
         if (AppLanguage::isEnglish())
             return count == 1
@@ -1415,8 +1464,7 @@ void MainWindow::refresh() {
     m_totalSats->setObjectName("totalSatoshi");
 
     const MonthlySummary monthlySummary = MonthlyStats::calculate(
-        rows,
-        selectedYear
+        rows, selectedYear, QDate::currentDate(), m_advanced.from, m_advanced.to
     );
     if (!rows.isEmpty() && !monthlySummary.months.isEmpty()) {
         m_monthlyAverage->setText(
@@ -1491,6 +1539,7 @@ QVector<Purchase> MainWindow::filteredPurchases(
     for (const auto &purchase : allRows) {
         if (selectedYear != 0 && purchase.date.year() != selectedYear)
             continue;
+        if (!m_advanced.matches(purchase)) continue;
         if (!PurchaseSearch::matches(purchase, query, field, m_db.currency()))
             continue;
         filtered.push_back(purchase);
@@ -1524,7 +1573,7 @@ bool MainWindow::confirmIdentifiers(const Purchase &p) {
 }
 
 void MainWindow::addPurchase() {
-    PurchaseDialog dlg(this, m_db.currency(), nullptr, m_db.filePath());
+    PurchaseDialog dlg(this, m_db.currency(), nullptr, m_db.filePath(), m_siteNames);
     if (dlg.exec() != QDialog::Accepted) return;
     Purchase p = dlg.purchase();
     if (!confirmIdentifiers(p)) return;
@@ -1562,7 +1611,7 @@ void MainWindow::editPurchase() {
         return;
     }
 
-    PurchaseDialog dlg(this, m_db.currency(), &p, m_db.filePath());
+    PurchaseDialog dlg(this, m_db.currency(), &p, m_db.filePath(), m_siteNames);
     if (dlg.exec() != QDialog::Accepted) return;
     Purchase updated = dlg.purchase();
 
@@ -1732,11 +1781,16 @@ void MainWindow::showMonthlySummary() {
         ? m_yearFilter->currentData().toInt()
         : 0;
     const QVector<Purchase> filtered = filteredPurchases(purchases, selectedYear);
-    const MonthlySummary summary = MonthlyStats::calculate(filtered, selectedYear);
+    const MonthlySummary summary = MonthlyStats::calculate(
+        filtered, selectedYear, QDate::currentDate(), m_advanced.from, m_advanced.to);
 
-    const QString searchText = m_searchField
+    QString searchText = m_searchField
         ? m_searchField->text().trimmed()
         : QString();
+    if (m_advanced.active()) {
+        if (!searchText.isEmpty()) searchText += " · ";
+        searchText += ArchiveViews::describe(m_advanced);
+    }
     MonthlySummaryDialog dialog(summary, selectedYear, m_db.currency(), searchText, this);
     dialog.exec();
 }

@@ -1,3 +1,4 @@
+#include <QCheckBox>
 #include "mainwindow.h"
 #include "monthlysummarydialog.h"
 #include "monthlystats.h"
@@ -424,6 +425,60 @@ QByteArray readBytes(const QString &path) {
     return file.readAll();
 }
 
+void archiveViews(const QString &root) {
+    const auto file = fixture(QDir(root).filePath("archive-views"), AppCurrency::Currency::Euro);
+    {
+        Database db;
+        require(db.open(file),"open archive views fixture");
+        Purchase manual;
+        manual.site = "Manual"; manual.date = QDate(2025,1,2);
+        manual.euroCents = 5000; manual.sats = 150000;
+        require(db.addPurchase(manual),"manual purchase without identifiers or attachments");
+    }
+    QSettings settings("BTCPurchaseTracker", "BTCPurchaseTracker");
+    settings.clear(); settings.setValue("databaseFile", file); settings.sync();
+    AppLanguage::setCurrent(AppLanguage::Language::Italian);
+    MainWindow window;
+    window.show(); QApplication::processEvents();
+    auto *table = window.findChild<QTableWidget *>();
+    auto *search = window.findChild<QLineEdit *>();
+    require(search && table && table->rowCount()==2, "archive views window");
+    QTimer::singleShot(10, &window, [&] {
+        auto *d = QApplication::activeModalWidget();
+        d->findChild<QComboBox *>("attachmentFilter")->setCurrentIndex(5);
+        d->findChild<QComboBox *>("identifierFilter")->setCurrentIndex(2);
+        for (auto id : {QString("filterFrom"),QString("filterTo")}) {
+            d->findChild<QCheckBox *>(id+"Enabled")->setChecked(true);
+            d->findChild<QDateEdit *>(id)->setDate(QDate(2025,1,1));
+        }
+        d->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok)->click();
+    });
+    button(&window,"advancedButton")->click();
+    require(table->rowCount()==1 && button(&window,"clearAdvanced")->isVisible(), "active advanced filters");
+    search->setText("Manual");
+    require(table->rowCount()==0, "combined live search");
+    search->clear();
+    bool platforms = false, integrity = false;
+    QTimer::singleShot(10, &window, [&] {
+        auto *d = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+        auto *sites = d->findChild<QTableWidget *>("platformTable");
+        platforms = sites && sites->rowCount()==1 && sites->item(0,0)->text()=="Exchange 00";
+        d->reject();
+    });
+    button(&window,"platformButton")->click();
+    require(platforms, "platform totals respect advanced filters");
+    QTimer::singleShot(10, &window, [&] {
+        auto *d = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+        for (auto *l : d->findChildren<QLabel *>())
+            if (l->text()=="SQLite · OK") integrity = true;
+        d->reject();
+    });
+    window.findChild<QAction *>("integrityAction")->trigger();
+    require(integrity, "integrity report");
+    button(&window,"clearAdvanced")->click();
+    require(table->rowCount()==2, "clear advanced filters");
+}
+
 void monthlySummaryFilters(const QString &root) {
     for (auto currency : {AppCurrency::Currency::Euro, AppCurrency::Currency::UsDollar}) {
         const QString file = fixture(QDir(root).filePath("monthly-" + AppCurrency::code(currency)), currency);
@@ -805,6 +860,7 @@ int main(int argc, char **argv) {
         archiveFolderFlows(usd, root.path());
         const QString many = fixture(root.filePath("many"), AppCurrency::Currency::Euro, true);
         chartSelection(many, unrelated);
+        archiveViews(root.path());
         monthlySummaryFilters(root.path());
         std::cout << "UI tests passed\n";
     } catch (const std::exception &error) {

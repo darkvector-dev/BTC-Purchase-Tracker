@@ -1,3 +1,8 @@
+#include "archiveanalysis.h"
+#include "monthlystats.h"
+#include "importers/jsonimporter.h"
+#include <QJsonDocument>
+#include <QDateTime>
 #include "attachments.h"
 #include "backup.h"
 #include "csvutils.h"
@@ -250,6 +255,82 @@ void lightning() {
         "backup omits unlinked JSON");
 }
 
+void roboSatsAndArchiveChecks() {
+    using namespace JsonImporter;
+    using namespace ArchiveAnalysis;
+    using Currency = AppCurrency::Currency;
+    const auto fixtures = QFileInfo(QString::fromUtf8(__FILE__)).absoluteDir().filePath("fixtures/");
+    const auto source = fixtures + "order1001-summary.json";
+    const auto ln = read(source);
+    const auto chain = read(fixtures + "order1002-summary.json");
+    const auto eur = [](const QByteArray &b) { return inspect(b, Currency::Euro); };
+    const auto p = eur(ln);
+    expect(p.status == Status::Purchase && p.sats == 159320 && p.cents == 5000 && p.txid.isEmpty()
+        && p.paymentHash == QString(64, 'a') && p.order == "1001" && p.site == "RoboSats"
+        && p.contractDate == QDateTime::fromString("2026-01-01T12:00:00Z", Qt::ISODate).toLocalTime().date(),
+        "buyer side, net sats, Lightning and contract timestamp");
+    const auto onchain = eur(chain);
+    expect(onchain.status == Status::Purchase && onchain.cents == 12540 && onchain.sats == 350000
+        && onchain.txid == QString("cd").repeated(32) && onchain.paymentHash.isEmpty(), "maker on-chain");
+    expect(inspect(ln, Currency::UsDollar).status == Status::CurrencyMismatch, "currency mismatch");
+    expect(inspect(QByteArray(ln).replace("EUR","USD"), Currency::UsDollar).status == Status::Purchase, "USD");
+    expect(eur("{}").status == Status::Unknown && eur("[").status == Status::Unknown, "unknown or malformed");
+    auto root = QJsonDocument::fromJson(ln).object();
+    const auto edit = [&](const QString &field, QJsonValue value) {
+        auto copy = root;
+        auto buyer = copy["taker"].toObject();
+        buyer[field] = value;
+        copy["taker"] = buyer;
+        return eur(QJsonDocument(copy).toJson());
+    };
+    expect(edit("preimage", "processing").status == Status::Pending, "pending");
+    expect(edit("is_buyer", false).status == Status::Invalid, "ambiguous role");
+    expect(edit("sent_fiat", "0.001").status == Status::Invalid, "fractional cent");
+    expect(edit("received_sats", 1.1).status == Status::Invalid, "fractional sats");
+    expect(edit("received_sats", 1000000).sats == 1000000, "whole million sats");
+    expect(edit("payment_hash", "bad").status == Status::Invalid, "invalid hash");
+    expect(edit("received_onchain_sats", 10).status == Status::Invalid, "conflicting network");
+    expect(edit("sent_fiat", QJsonValue::Undefined).cents == 0, "no inferred fiat");
+    root["role"] = "maker";
+    expect(eur(QJsonDocument(root).toJson()).status == Status::Sale, "ignore sales");
+
+    QTemporaryDir tmp;
+    Database db;
+    expect(tmp.isValid() && db.open(tmp.filePath("test.sqlite")), "audit database");
+    Purchase a;
+    a.site = "RoboSats"; a.date = QDate(2025,3,1); a.paymentHash = p.paymentHash;
+    a.euroCents = p.cents; a.sats = p.sats; a.jsonSource = source;
+    expect(db.addPurchase(a), "audit linked JSON");
+    Purchase b = a;
+    b.site = "robosats"; b.date = QDate(2025,4,1); b.jsonSource.clear(); b.sats = 100000;
+    expect(db.addPurchase(b), "audit duplicate hash");
+    auto rows = db.purchases();
+    expect(rows.size() == 2, "audit rows");
+    if (rows.size() != 2) return;
+    const auto group = breakdown(rows);
+    expect(!group.overflow && group.sites.size() == 1 && group.sites.first().count == 2
+        && group.cents == 10000 && group.sats == 259320 && suggestions(rows).size() == 1, "platform stats");
+    auto f = Filters{};
+    f.from = f.to = a.date;
+    f.ids = Filters::Ids::Hash; f.files = Filters::Files::Json;
+    for (const auto &row : rows)
+        expect(f.matches(row) == (row.date == a.date), "inclusive date, JSON and hash filters");
+    const auto monthly = MonthlyStats::calculate(rows,2025,QDate(2026,1,1),f.from,f.to);
+    expect(monthly.months.size()==1 && monthly.averageCents==5000, "monthly date bounds");
+    const auto report = check(db);
+    expect(report.complete && report.sqliteOk && !report.damaged && !report.missing
+        && report.repeatedIds == 1 && report.documents == 1, "integrity report");
+    expect(check(db, [](int,int){return false;}).cancelled, "cancel integrity check");
+    const auto ref = rows[0].transactionJson + rows[1].transactionJson;
+    const auto path = Attachments::path(db.filePath(), ref);
+    const auto stray = tmp.filePath("Allegati/" + QString(64,'f') + ".json");
+    expect(write(stray,"{}") && write(path,"[]"), "simulate damaged file");
+    auto bad = check(db);
+    expect(bad.damaged == 1 && bad.unlinked == 1 && read(stray) == "{}" && read(path) == "[]",
+        "read-only check of damaged and unlinked attachments");
+    expect(QFile::remove(path) && check(db).missing == 1 && db.purchases().size()==2, "missing attachment");
+}
+
 void migration() {
     QTemporaryDir root;
     const QString file = root.filePath("old.sqlite");
@@ -287,6 +368,7 @@ int main(int argc, char **argv) {
     QTemporaryDir settingsDirectory;
     QSettings::setDefaultFormat(QSettings::IniFormat);
     QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settingsDirectory.path());
+    roboSatsAndArchiveChecks();
     migration();
     lightning();
     exercise(AppCurrency::Currency::Euro);

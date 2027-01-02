@@ -1,0 +1,23 @@
+{
+  "coordinator": "Demo",
+  "order_id": 1002,
+  "currency": "EUR",
+  "robot": "Demo",
+  "role": "maker",
+  "maker": {
+    "is_buyer": true,
+    "is_swap": true,
+    "sent_fiat": "125.40",
+    "received_sats": 350000,
+    "received_onchain_sats": 350000,
+    "txid": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+  },
+  "taker": {
+    "is_buyer": false,
+    "sent_sats": 351000,
+    "received_fiat": "125.40"
+  },
+  "platform": {
+    "contract_timestamp": "2026-01-01T12:00:00.000000Z"
+  }
+}

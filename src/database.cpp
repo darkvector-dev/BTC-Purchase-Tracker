@@ -84,6 +84,12 @@ void Database::close() {
     m_hasStoredCurrency = false;
 }
 
+bool Database::checkIntegrity() const {
+    if (!m_db.isOpen() || !QFileInfo(m_filePath).isFile()) return false;
+    QSqlQuery check(m_db);
+    return check.exec("PRAGMA integrity_check") && check.next() && check.value(0).toString() == "ok";
+}
+
 bool Database::backupTo(const QString &destinationPath, QString *error) const {
     if (error) error->clear();
     if (!m_db.isOpen() || m_filePath.isEmpty()) {

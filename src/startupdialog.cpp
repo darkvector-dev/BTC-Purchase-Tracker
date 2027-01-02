@@ -40,7 +40,7 @@ QString defaultFolder() {
 
 StartupDialog::StartupDialog(QWidget *parent, bool missingArchive) : QDialog(parent) {
     setObjectName("startupDialog");
-    setWindowTitle("BTC Purchase Tracker");
+    setWindowTitle("BTC Purchase Tracker · 1.7.0");
     QFont baseFont = font(); baseFont.setPointSize(qMax(10, baseFont.pointSize())); setFont(baseFont);
     const QSize available = QGuiApplication::primaryScreen()
         ? QGuiApplication::primaryScreen()->availableGeometry().size() : QSize(800, 900);
@@ -49,7 +49,7 @@ StartupDialog::StartupDialog(QWidget *parent, bool missingArchive) : QDialog(par
     outer->setContentsMargins(0, 0, 0, 0);
     auto *header = new QHBoxLayout;
     header->setContentsMargins(22, 14, 22, 8);
-    auto *appName = new QLabel("BTC Purchase Tracker  ·  1.6.0", this);
+    auto *appName = new QLabel("BTC Purchase Tracker  ·  1.7.0", this);
     header->addWidget(appName);
     header->addStretch();
     m_languageLabel = new QLabel(this);

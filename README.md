@@ -5,12 +5,39 @@ purchase prices, and keeping notes, screenshots and transaction JSON files with 
 
 It is designed to work without accounts, cloud services or wallet connections: your purchase history is stored in a local SQLite database under your control.
 
-**Version:** 1.6.0<br>
+**Version:** 1.7.0<br>
 **Platforms:** Windows x64 · Linux x86_64 · macOS Apple Silicon (M1 and later)<br>
 **Interface languages:** Italian · English  
 **Currencies:** EUR · USD
 
 [Downloads](#downloads) · [SHA-256 verification](#sha-256-verification) · [English guide](#attachments-and-lightning) · [Guida italiana](#allegati-e-lightning) · [Building from source](#building-from-source)
+
+## Changes in 1.7.0 / Novità della 1.7.0
+
+**English**
+
+**Upgrading from 1.6.0** — Create a full ZIP backup and close the previous version. Version 1.7.0 uses the same settings and reopens the last archive if it is available. The SQLite schema and ZIP format are unchanged. Opening an archive refreshes its automatic CSV.
+
+- **New purchase** still opens for manual entry. **Fill from JSON…** previews a RoboSats purchase and lets you select individual fields. **JSON · Add…** only attaches a file.
+- Paste a screenshot with **Paste**, Ctrl+V or Cmd+V. The PNG stays in memory until you save.
+- The site field suggests names from the current archive. You can always type a new one.
+- Combine **Filters…** with year and search to narrow results by attachments, identifiers and inclusive dates. Totals, the chart and summaries follow the selection. CSV and PDF exports still cover the entire archive.
+- **Platforms** groups names regardless of case, showing purchase count, amount spent, satoshi, weighted price per BTC and share of spending.
+- **Archive → Check integrity…** checks SQLite, linked files and repeated identifiers across the entire archive. It reports missing or altered files and unlinked tracker files without deleting or repairing anything. A file may belong to another database in the same folder.
+
+**Italiano**
+
+**Aggiornamento dalla 1.6.0** — Crea un backup ZIP completo e chiudi la versione precedente. La 1.7.0 riutilizza le preferenze e riapre l’ultimo archivio se disponibile. Lo schema SQLite e il formato ZIP restano invariati. All’apertura dell’archivio il programma aggiorna il CSV automatico.
+
+- **Nuovo acquisto** si apre pronto per la compilazione manuale. **Compila da JSON…** mostra l’anteprima di un acquisto RoboSats e permette di scegliere i singoli campi. **JSON · Aggiungi…** allega il file senza compilare nulla.
+- Incolla uno screenshot con **Incolla**, Ctrl+V o Cmd+V. Il PNG rimane in memoria fino al salvataggio.
+- Il campo sito suggerisce i nomi già usati nell’archivio corrente. Puoi sempre scrivere un nome nuovo.
+- Combina **Filtri…**, anno e ricerca per selezionare allegati, identificativi e intervallo di date con estremi inclusi. Totali, grafico e riepiloghi seguono la selezione. CSV e PDF continuano a esportare l’intero archivio.
+- **Piattaforme** raggruppa i nomi ignorando maiuscole e minuscole. Mostra numero di acquisti, spesa, satoshi, prezzo medio ponderato per BTC e percentuale della spesa.
+- **Archivio → Verifica integrità…** controlla SQLite, allegati e identificativi ripetuti in tutto l’archivio. Segnala file mancanti, modificati o senza collegamento, senza correggere né eliminare dati. Un file può appartenere a un altro database nella stessa cartella.
+
+<details>
+<summary>Previous releases / Versioni precedenti</summary>
 
 ## Changes in 1.6.0 / Novità della 1.6.0
 
@@ -29,9 +56,6 @@ It is designed to work without accounts, cloud services or wallet connections: y
 - I backup completi e il cambio cartella includono entrambi gli allegati. CSV e PDF riportano il Payment Hash e i percorsi relativi dei file.
 
 **Prima di aggiornare**, crea un backup ZIP completo con la versione che usi adesso. La 1.6.0 apre i vecchi archivi e aggiorna automaticamente il database. Conserva lo ZIP originale per un eventuale ritorno alla versione precedente. La 1.5.1 non può ripristinare ZIP che contengono file JSON.
-
-<details>
-<summary>Previous releases / Versioni precedenti</summary>
 
 ## Changes in 1.5.1 / Novità della 1.5.1
 
@@ -178,7 +202,8 @@ e i file CSV esistenti restano compatibili.
 - View total fiat spent, total BTC purchased and total satoshi
 - Calculate the average purchase price per BTC
 - Calculate the average monthly DCA spending for the selected period
-- Filter purchases and totals by year
+- Filter purchases and totals by year, date range, identifiers and attachments
+- Review RoboSats order summaries offline, paste screenshots, reuse site names, compare platforms and check archive integrity
 - View the purchase-price trend on a chronological chart
 - Compare the effective price per BTC for each purchase in the sortable **Price/BTC** column
 - Hover over the chart to see purchase dates, amounts spent and prices per BTC
@@ -527,7 +552,18 @@ exports, the automatic CSV copy and PDF reports.
 
 A Payment Hash is a Lightning payment reference. Enter exactly **64 hexadecimal characters** (`0–9`, `a–f`, upper or lower case). The app trims surrounding whitespace and saves lowercase. It leaves existing TX / IDs untouched. Search for part or all of a hash using **All** or **Payment Hash**. Right-click either identifier to copy its full value, or select its cell and press `Ctrl+C` (`Cmd+C` on macOS). If another purchase already uses the same identifier, the editor asks before saving.
 
-Attach a UTF-8 `.json` file containing an object or array, up to **16 MiB**. The app checks it locally and copies the original bytes. It does not import purchases from JSON, fill fields automatically, check the payment with a wallet or search inside the file. The SHA-256 in the stored filename identifies the file contents independently of the Payment Hash.
+Attach a UTF-8 `.json` file containing an object or array, up to **16 MiB**. The app checks it locally and copies the original bytes. Attaching a file leaves your entries unchanged. The separate **Fill from JSON…** command is optional. Search excludes file contents. The SHA-256 in the stored filename identifies the file contents independently of the Payment Hash.
+
+### Optional RoboSats entry
+
+1. Choose **Fill from JSON…** to select an order summary. If a JSON is already attached, the command reads that copy. To use another file, replace the attachment first.
+2. Review individual fields. Existing entries are unchecked by default. If selected, the order and coordinator are appended to your notes. Verify the local contract date, which records the price lock and can differ from the payment date.
+3. Confirm receipt yourself and click **Fill fields**. You can edit the result before **Save**. **Cancel** leaves the form unchanged. **Attach only** keeps the document without filling any fields.
+4. To use a new file without keeping a copy, clear **Also attach the original JSON**. Attached files are kept in full and unencrypted, including any sensitive fields such as the payment preimage. This field is never copied into purchase details. An existing attachment can be unlinked with **Remove**.
+
+The offline reader supports RoboSats order summaries only. It follows the role recorded in the summary (maker or taker) and checks which party bought BTC. The proposal uses the buyer's fiat payment and net satoshi without deducting fees again. Lightning uses Payment Hash, on-chain swaps use TX / ID. A missing value stays unavailable. Sales, mismatched currencies, recognized pending states and inconsistent amounts cannot fill the form. Other valid JSON files can still be attached. A summary does not prove settlement. There is no wallet query or automatic currency conversion.
+
+Try the [Lightning example](tests/fixtures/order1001-summary.json) or [on-chain example](tests/fixtures/order1002-summary.json) in a test archive set to EUR. Both examples are synthetic. For a test plan see [TEST_IT.md](TEST_IT.md).
 
 ### Archive layout
 
@@ -591,7 +627,7 @@ During import, a nonempty TX / ID matching another TX / ID exactly, or a nonempt
 
 ### Upgrading and privacy
 
-Make a **Full backup** before opening an older archive in 1.6.0. For a database with purchases that needs migration, the app first writes a separate `.pre-1.6.0-….sqlite` snapshot beside it, then adds missing fields in a transaction. The new fields start empty. The ten-column table starts with new default widths and remembers your adjustments. The snapshot contains only SQLite data. The ZIP also protects the linked files.
+Make a **Full backup** before opening an older archive in 1.7.0. Archives created with 1.6.0 need no migration. For older databases with purchases that require migration, the app first writes a separate `.pre-1.6.0-….sqlite` snapshot beside it, then adds missing fields in a transaction. The new fields start empty. The snapshot contains only SQLite data. The ZIP also protects the linked files.
 
 Use 1.6.0 or later on every computer using the upgraded archive. Older versions can omit JSON from backups and the new fields from CSVs. To return to 1.5.1, restore your original pre-upgrade ZIP separately. Later purchases are only in the newer archive.
 
@@ -723,7 +759,18 @@ nei CSV e nel report PDF.
 
 Il Payment Hash identifica il pagamento Lightning. Inserisci **64 caratteri esadecimali** (`0–9`, `a–f`, maiuscole o minuscole). Il programma elimina gli spazi iniziali e finali e salva il valore in minuscolo. I TX/ID già registrati restano invariati. Puoi cercare anche solo una parte del valore con **Tutto** o **Payment Hash**. Per copiare un identificativo completo usa il clic destro sulla cella oppure selezionala e premi `Ctrl+C` (`Cmd+C` su macOS). Se un altro acquisto usa già lo stesso identificativo, il programma chiede conferma prima di salvare.
 
-Scegli un file `.json` in UTF-8 contenente un oggetto o un array, fino a **16 MiB**. Il programma lo controlla in locale e conserva il contenuto originale. I dati dell’acquisto vanno inseriti a mano. Il programma non interroga il wallet e la ricerca esclude il contenuto dei file. Il Payment Hash si riferisce al pagamento. Lo SHA-256 nel nome dell’allegato serve a verificare il file.
+Scegli un file `.json` in UTF-8 contenente un oggetto o un array, fino a **16 MiB**. Il programma lo controlla in locale e conserva il contenuto originale. Puoi scrivere i dati a mano o usare il comando separato **Compila da JSON…**. Il programma non interroga il wallet e la ricerca esclude il contenuto dei file. Il Payment Hash si riferisce al pagamento. Lo SHA-256 nel nome dell’allegato serve a verificare il file.
+
+### Compilazione facoltativa da RoboSats
+
+1. Scegli **Compila da JSON…** e seleziona il riepilogo dell’ordine. Se l’acquisto ha già un JSON, il comando legge quella copia. Per cambiare file, sostituisci prima l’allegato.
+2. Controlla i campi proposti. Quelli già compilati sono deselezionati. Se scegli le note, ordine e coordinatore vengono aggiunti al testo esistente. La data locale del contratto indica quando è stato fissato il prezzo e può differire dalla data dell’accredito.
+3. Verifica di aver ricevuto i bitcoin, spunta la conferma e premi **Compila**. Puoi ancora correggere il modulo prima di **Salva**. **Annulla** lascia il modulo invariato. **Allega soltanto** conserva il file senza compilare i campi.
+4. Per usare i dati di un nuovo file senza conservarne una copia, togli la spunta a **Allega anche il JSON originale**. Gli allegati vengono conservati integralmente e senza cifratura. Possono contenere dati riservati come la preimage del pagamento, che non viene copiata nei campi dell’acquisto. Per scollegare un allegato esistente usa **Rimuovi**.
+
+Il lettore locale riconosce solo i riepiloghi RoboSats. Determina chi ha comprato BTC tramite il ruolo dell’utente (maker o taker) e il campo `is_buyer`. Usa la spesa in valuta e i satoshi netti dell’acquirente senza sottrarre di nuovo le commissioni. Propone il Payment Hash per Lightning e il TX / ID per gli swap on-chain. I valori assenti rimangono indisponibili. Vendite, valute diverse, pagamenti riconosciuti come pendenti e importi incoerenti impediscono la compilazione. Altri JSON validi restano allegabili. Il riepilogo da solo non prova l’accredito. Il programma non interroga il wallet e non converte valute.
+
+Puoi provare l’[esempio Lightning](tests/fixtures/order1001-summary.json) e l’[esempio on-chain](tests/fixtures/order1002-summary.json) in un archivio di prova EUR. Entrambi sono fittizi. Vedi anche [TEST_IT.md](TEST_IT.md).
 
 ### Dove si trovano i file
 
@@ -773,7 +820,7 @@ L’importazione salta una riga se trova lo stesso TX/ID non vuoto (maiuscole e 
 
 ### Aggiornamento e riservatezza
 
-Prima di aprire un vecchio archivio nella 1.6.0, crea un **Backup completo**. Se il database contiene acquisti e richiede un aggiornamento, il programma crea accanto al file una copia `.pre-1.6.0-….sqlite` e poi aggiunge i campi mancanti in un’unica transazione. I nuovi campi sono inizialmente vuoti. La tabella a dieci colonne parte dalle nuove larghezze predefinite e conserva le personalizzazioni successive. La copia SQLite contiene solo il database. Lo ZIP protegge anche gli allegati associati.
+Prima di aprire un vecchio archivio nella 1.7.0, crea un **Backup completo**. Gli archivi della 1.6.0 non richiedono migrazioni. Se un database precedente contiene acquisti e richiede un aggiornamento, il programma crea accanto al file una copia `.pre-1.6.0-….sqlite` e poi aggiunge i campi mancanti in un’unica transazione. I nuovi campi sono inizialmente vuoti. La copia SQLite contiene solo il database. Lo ZIP protegge anche gli allegati associati.
 
 Usa la 1.6.0 o una versione successiva su tutti i computer che aprono l’archivio aggiornato. Le versioni precedenti possono omettere i JSON dai backup e i nuovi campi dai CSV. Per tornare alla 1.5.1 ripristina separatamente lo ZIP creato prima di aggiornare. Gli acquisti registrati in seguito rimangono nell’archivio più recente.
 
@@ -805,15 +852,15 @@ indica versione del programma, sistema operativo e passaggi per riprodurre il pr
 
 ## Downloads
 
-Prebuilt packages are available from the official GitHub [Releases page](https://github.com/darkvector-dev/BTC-Purchase-Tracker/releases).
+Check the exact version on the official GitHub [Releases page](https://github.com/darkvector-dev/BTC-Purchase-Tracker/releases).
 
-Each release provides three ZIP archives and a separate `checksums.txt` file:
+Each release includes three platform ZIPs and a separate `checksums.txt`. The table lists the filenames for version 1.7.0.
 
 | Platform | Download | Application package inside the ZIP |
 | --- | --- | --- |
-| Windows x64 | `BTC-Purchase-Tracker-1.6.0-Windows-x64.zip` | A portable ZIP containing the application |
-| Linux x86_64 | `BTC-Purchase-Tracker-1.6.0-x86_64.zip` | An AppImage |
-| macOS Apple Silicon | `BTC-Purchase-Tracker-1.6.0-macOS-arm64.zip` | A DMG disk image |
+| Windows x64 | `BTC-Purchase-Tracker-1.7.0-Windows-x64.zip` | A portable ZIP containing the application |
+| Linux x86_64 | `BTC-Purchase-Tracker-1.7.0-x86_64.zip` | An AppImage |
+| macOS Apple Silicon | `BTC-Purchase-Tracker-1.7.0-macOS-arm64.zip` | A DMG disk image |
 
 Download the ZIP for your operating system and `checksums.txt` from the same
 release. Verify the downloaded ZIP before extracting it, as described under
@@ -825,7 +872,7 @@ outside that folder. This also keeps the two Windows ZIP archives separate.
 
 ### Windows x64
 
-Download `BTC-Purchase-Tracker-1.6.0-Windows-x64.zip` and extract it into its own
+Download `BTC-Purchase-Tracker-1.7.0-Windows-x64.zip` and extract it into its own
 folder. Then extract the portable ZIP contained inside it and run:
 
 `BTC-Purchase-Tracker.exe`
@@ -841,7 +888,7 @@ The archive does not bundle the Microsoft Visual C++ runtime. If the application
 
 ### Linux x86_64
 
-Download `BTC-Purchase-Tracker-1.6.0-x86_64.zip` and extract it to obtain the
+Download `BTC-Purchase-Tracker-1.7.0-x86_64.zip` and extract it to obtain the
 AppImage and its `.sha256` file. Open a terminal in the extracted folder.
 
 If necessary, make the AppImage executable:
@@ -863,7 +910,7 @@ No system-wide installation is required.
 The macOS workflow builds a native **arm64** app for **macOS 12 Monterey or later**.
 Intel Macs are not targeted.
 
-Download `BTC-Purchase-Tracker-1.6.0-macOS-arm64.zip` and extract it to obtain
+Download `BTC-Purchase-Tracker-1.7.0-macOS-arm64.zip` and extract it to obtain
 the `.dmg` and its `.sha256` file. Open the DMG and drag **BTC Purchase Tracker**
 into **Applications**. Eject the disk image and launch the app from Applications.
 Qt and SQLite are included; no Homebrew, Qt installation or Rosetta is needed.
@@ -910,7 +957,7 @@ download are skipped.
 
 ```powershell
 Get-Content .\checksums.txt
-Get-FileHash .\BTC-Purchase-Tracker-1.6.0-*.zip -Algorithm SHA256
+Get-FileHash .\BTC-Purchase-Tracker-1.7.0-*.zip -Algorithm SHA256
 ```
 
 Compare each calculated hash with the entry for the **same filename** in
@@ -920,11 +967,11 @@ Compare each calculated hash with the entry for the **same filename** in
 
 ```bash
 cat checksums.txt
-shasum -a 256 BTC-Purchase-Tracker-1.6.0-macOS-arm64.zip
+shasum -a 256 BTC-Purchase-Tracker-1.7.0-macOS-arm64.zip
 ```
 
 Compare the calculated hash with the entry for
-`BTC-Purchase-Tracker-1.6.0-macOS-arm64.zip` in `checksums.txt`.
+`BTC-Purchase-Tracker-1.7.0-macOS-arm64.zip` in `checksums.txt`.
 
 ### 2. Verify the package inside the ZIP
 
@@ -980,6 +1027,9 @@ La finestra principale coordina le operazioni sugli archivi, i filtri e gli aggi
 | --- | --- |
 | `src/mainwindow.h/.cpp` | Main-window coordination, archive commands and filters / Coordinamento della finestra principale, comandi degli archivi e filtri |
 | `src/purchasedialog.h/.cpp` | Purchase editor, file selection and read-only JSON viewer / Acquisti, selezione allegati e visualizzatore JSON in sola lettura |
+| `src/importers/jsonimporter.*`, `src/importers/robosats.*` | Format detection and RoboSats reader / Riconoscimento formato e lettore RoboSats |
+| `src/importpreview.cpp` | Field selection and confirmation / Scelta dei campi e conferma |
+| `src/archiveanalysis.*`, `src/archiveviews.*` | Filters, platforms and archive checks / Filtri, piattaforme e verifica archivio |
 | `src/purchasepricechart.h/.cpp` | Purchase-price chart, hover and point interactions / Grafico dei prezzi, indicatore al mouse e interazione con i punti |
 | `src/monthlysummarydialog.h/.cpp` | Monthly-summary dialog and its private spending-chart widget / Finestra del riepilogo mensile e relativo widget grafico privato |
 | `src/monthlystats.h/.cpp` | Monthly spending and DCA calculations / Calcoli della spesa mensile e della media DCA |
@@ -1024,7 +1074,7 @@ The repository includes a GitHub Actions workflow for generating a portable Wind
 Run **Actions → Build macOS Apple Silicon → Run workflow** on GitHub.
 The workflow is `.github/workflows/macos.yml`; it also runs on `v*` tags.
 It uses the native Apple Silicon `macos-15` runner, Qt 6.8.3, and runs the tests
-before packaging. Download the `BTC-Purchase-Tracker-1.6.0-macOS-arm64`
+before packaging. Download the `BTC-Purchase-Tracker-1.7.0-macOS-arm64`
 artifact and extract the DMG and its checksum from the artifact ZIP.
 The dependency-source artifact is for maintainers.
 

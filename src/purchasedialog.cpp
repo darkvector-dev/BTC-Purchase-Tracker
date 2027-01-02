@@ -9,6 +9,14 @@
 #include "inputnumbers.h"
 
 #include <QDateEdit>
+#include <QApplication>
+#include <QBuffer>
+#include <QClipboard>
+#include <QCompleter>
+#include <QCryptographicHash>
+#include <QKeyEvent>
+#include <QMimeData>
+#include <QPixmap>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QImageReader>
@@ -32,7 +40,8 @@ PurchaseDialog::PurchaseDialog(
     QWidget *parent,
     AppCurrency::Currency currency,
     const Purchase *initial,
-    const QString &databasePath
+    const QString &databasePath,
+    const QStringList &sites
 ) : QDialog(parent), m_currency(currency) {
     setWindowTitle(initial
         ? L("Modifica acquisto", "Edit purchase")
@@ -47,6 +56,11 @@ PurchaseDialog::PurchaseDialog(
         "Allowed dates: from 3 January 2009 (Bitcoin's genesis block) through today, inclusive."
     ));
     m_site = new QLineEdit(this); m_site->setObjectName("purchaseSite");
+    if (!sites.isEmpty()) {
+        auto *suggestions = new QCompleter(sites, this);
+        suggestions->setCaseSensitivity(Qt::CaseInsensitive);
+        m_site->setCompleter(suggestions);
+    }
     m_amount = new QLineEdit(this); m_amount->setObjectName("purchaseAmount");
     m_amount->setPlaceholderText(
         L("es. ", "e.g. ") + AppFormatting::amount(25000)
@@ -83,6 +97,8 @@ PurchaseDialog::PurchaseDialog(
         m_notes->setPlainText(initial->notes);
     }
 
+    m_dateEdited = initial != nullptr;
+    connect(m_date, &QDateEdit::dateChanged, this, [this] { m_dateEdited = true; });
     auto *form = new QFormLayout;
     form->addRow(L("Data", "Date"), m_date);
     form->addRow(L("Sito / exchange", "Site / exchange"), m_site);
@@ -98,6 +114,10 @@ PurchaseDialog::PurchaseDialog(
     form->addRow("Payment Hash", m_paymentHash);
     form->addRow(L("Note", "Notes"), m_notes);
 
+    auto *entry = new QHBoxLayout;
+    auto *manual = new QLabel(L("Inserisci i dati a mano oppure", "Enter details manually or"), this);
+    entry->addWidget(manual);
+    entry->addStretch();
     const auto addAttachmentRow = [&](bool json, QString &reference, QString &source) {
         auto *row = new QHBoxLayout;
         auto *select = new QPushButton(this);
@@ -110,28 +130,39 @@ PurchaseDialog::PurchaseDialog(
         remove->setToolTip(L("Rimuove il collegamento. La copia in Allegati viene conservata.",
                              "Unlinks the file. The copy in Allegati is kept."));
         row->addWidget(select, 1);
+        auto *extra = new QPushButton(json ? L("Compila da JSON…", "Fill from JSON…") : L("Incolla", "Paste"), this);
+        extra->setObjectName(json ? "fillJSON" : "pasteScreenshot");
+        extra->setToolTip(json ? L("Compila da un riepilogo RoboSats", "Fill from a RoboSats summary")
+                                : QKeySequence(QKeySequence::Paste).toString(QKeySequence::NativeText));
+        extra->setAutoDefault(false);
+        if (json) entry->addWidget(extra);
+        else row->addWidget(extra);
         row->addWidget(view);
         row->addWidget(remove);
         form->addRow(json ? QString() : L("Allegati", "Attachments"), row);
-        const auto refresh = [=, &reference, &source] {
-            const bool attached = !reference.isEmpty() || !source.isEmpty();
+        const auto refresh = [this, json, select, type, view, remove, &reference, &source] {
+            const bool pasted = !json && !m_purchase.pastedPng.isEmpty();
+            const bool attached = pasted || !reference.isEmpty() || !source.isEmpty();
+
             select->setText(type + (attached ? L(" · Sostituisci…", " · Replace…")
                                               : L(" · Aggiungi…", " · Add…")));
-            select->setToolTip(source.isEmpty() ? reference : QFileInfo(source).fileName().toHtmlEscaped());
+            select->setToolTip(pasted ? L("Immagine dagli appunti", "Image from clipboard")
+                                      : source.isEmpty() ? reference : QFileInfo(source).fileName().toHtmlEscaped());
             view->setEnabled(attached);
             remove->setEnabled(attached);
         };
         refresh();
-        connect(select, &QPushButton::clicked, this, [this, json, refresh, &reference, &source] {
+        const auto chooseFile = [this, json, refresh, &reference, &source](bool fill) {
             const QString file = QFileDialog::getOpenFileName(this,
                 json ? L("Scegli file JSON", "Choose JSON file") : L("Scegli screenshot", "Choose screenshot"),
                 QString(), json ? "JSON (*.json *.JSON)"
                                 : L("Immagini (*.png *.jpg *.jpeg *.bmp)", "Images (*.png *.jpg *.jpeg *.bmp)"));
             if (file.isEmpty()) return;
             QString error;
+            QByteArray bytes;
             if (json) {
                 if (QFileInfo(file).suffix().compare("json", Qt::CaseInsensitive) != 0
-                    || !Attachments::readJson(file, nullptr, &error)) {
+                    || !Attachments::readJson(file, &bytes, &error)) {
                     QMessageBox::warning(this, L("JSON non valido", "Invalid JSON"),
                         error.isEmpty() ? L("Scegli un file .json.", "Choose a .json file.") : error);
                     return;
@@ -144,14 +175,75 @@ PurchaseDialog::PurchaseDialog(
                     return;
                 }
             }
-            reference.clear();
+            if (json) {
+                if (fill && !reviewJson(bytes, true)) return;
+                // Pin the exact bytes reviewed. prepareFile rejects a changed source on save.
+                reference = "Allegati/" + QString::fromLatin1(
+                    QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex()) + ".json";
+            } else {
+                m_purchase.pastedPng.clear();
+                reference.clear();
+            }
             source = file;
             refresh();
+        };
+        connect(select, &QPushButton::clicked, this, [chooseFile] { chooseFile(false); });
+        connect(extra, &QPushButton::clicked, this, [this, json, refresh, databasePath, chooseFile, &reference, &source] {
+            if (json) {
+                if (source.isEmpty() && reference.isEmpty()) {
+                    chooseFile(true);
+                    return;
+                }
+                QString error;
+                QByteArray bytes;
+                const auto file = source.isEmpty() ? Attachments::path(databasePath, reference) : source;
+                if (!Attachments::readJson(file, &bytes, &error)
+                    || QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex()
+                       != QFileInfo(reference).completeBaseName().toLatin1()) {
+                    QMessageBox::warning(this, "JSON", L("File mancante o modificato.", "Missing or changed file."));
+                    return;
+                }
+                reviewJson(bytes, false);
+                return;
+            }
+            const auto image = QApplication::clipboard()->image();
+            if (image.isNull()) {
+                QMessageBox::information(this, "Screenshot", L("Nessuna immagine negli appunti.", "No image on the clipboard."));
+                return;
+            }
+            if ((!reference.isEmpty() || !source.isEmpty() || !m_purchase.pastedPng.isEmpty())
+                && QMessageBox::question(this, "Screenshot",
+                       L("Sostituire lo screenshot?", "Replace the screenshot?"),
+                       QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes) return;
+            QByteArray png;
+            QBuffer buffer(&png);
+            if (!buffer.open(QIODevice::WriteOnly) || !image.save(&buffer, "PNG")) {
+                QMessageBox::warning(this, "Screenshot", L("Immagine non valida.", "Invalid image."));
+                return;
+            }
+            m_purchase.pastedPng = png;
+            source.clear();
+            reference.clear();
+            refresh();
         });
-        connect(view, &QPushButton::clicked, this, [this, databasePath, &reference, &source] {
+        connect(view, &QPushButton::clicked, this, [this, databasePath, json, &reference, &source] {
+            if (!json && !m_purchase.pastedPng.isEmpty()) {
+                QDialog preview(this);
+                preview.setWindowTitle("Screenshot");
+                auto *image = new QLabel(&preview);
+                QPixmap pixmap;
+                pixmap.loadFromData(m_purchase.pastedPng, "PNG");
+                if (pixmap.width() > 720 || pixmap.height() > 450)
+                    pixmap = pixmap.scaled(720, 450, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+                image->setPixmap(pixmap);
+                (new QVBoxLayout(&preview))->addWidget(image);
+                preview.exec();
+                return;
+            }
             viewAttachment(this, databasePath, reference, source);
         });
-        connect(remove, &QPushButton::clicked, this, [refresh, &reference, &source] {
+        connect(remove, &QPushButton::clicked, this, [this, json, refresh, &reference, &source] {
+            if (!json) m_purchase.pastedPng.clear();
             reference.clear();
             source.clear();
             refresh();
@@ -159,6 +251,8 @@ PurchaseDialog::PurchaseDialog(
     };
     addAttachmentRow(false, m_purchase.screenshot, m_purchase.screenshotSource);
     addAttachmentRow(true, m_purchase.transactionJson, m_purchase.jsonSource);
+
+    qApp->installEventFilter(this);
 
     auto *note = new QLabel(
         L(
@@ -174,6 +268,7 @@ PurchaseDialog::PurchaseDialog(
     buttons->button(QDialogButtonBox::Cancel)->setText(L("Annulla", "Cancel"));
 
     auto *layout = new QVBoxLayout(this);
+    layout->addLayout(entry);
     layout->addLayout(form);
     layout->addWidget(note);
     layout->addWidget(buttons);
@@ -205,6 +300,18 @@ PurchaseDialog::PurchaseDialog(
     });
     connect(buttons, &QDialogButtonBox::accepted, this, &PurchaseDialog::validateAndAccept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+}
+
+bool PurchaseDialog::eventFilter(QObject *watched, QEvent *event) {
+    if (event->type() == QEvent::KeyPress && isActiveWindow()
+        && static_cast<QKeyEvent *>(event)->matches(QKeySequence::Paste)) {
+        const auto *mime = QApplication::clipboard()->mimeData();
+        if (mime && mime->hasImage() && !mime->hasText()) {
+            findChild<QPushButton *>("pasteScreenshot")->click();
+            return true;
+        }
+    }
+    return QDialog::eventFilter(watched, event);
 }
 
 void PurchaseDialog::syncFromBtc() {

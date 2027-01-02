@@ -1,0 +1,22 @@
+{
+  "coordinator": "Demo",
+  "order_id": 1001,
+  "currency": "EUR",
+  "robot": "Demo",
+  "role": "taker",
+  "maker": {
+    "is_buyer": false,
+    "sent_sats": 160000,
+    "received_fiat": 50
+  },
+  "taker": {
+    "is_buyer": true,
+    "sent_fiat": 50,
+    "received_sats": 159320,
+    "payment_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "trade_fee_sats": 280
+  },
+  "platform": {
+    "contract_timestamp": "2026-01-01T12:00:00.000000Z"
+  }
+}

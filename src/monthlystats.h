@@ -20,6 +20,7 @@ namespace MonthlyStats {
 MonthlySummary calculate(
     const QVector<Purchase> &purchases,
     int selectedYear,
-    const QDate &today = QDate::currentDate()
+    const QDate &today = QDate::currentDate(),
+    const QDate &from = {}, const QDate &to = {}
 );
 }

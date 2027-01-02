@@ -1,4 +1,4 @@
-BTC Purchase Tracker 1.6.0 — Mac Apple Silicon
+BTC Purchase Tracker 1.7.0 — Mac Apple Silicon
 
 Requisiti: Mac con M1 o successivo, macOS 12 Monterey o successivo.
 Questa versione non è destinata ai Mac Intel.
@@ -16,7 +16,7 @@ comunque, solo se ti fidi della provenienza del file.
 Guida Apple: https://support.apple.com/it-it/102445
 
 Per cercare gli acquisti: Cmd+F.
-Per la prima prova usa dati di esempio o una copia del tuo database.
+Per la prima prova usa dati di esempio o un backup ZIP completo ripristinato in una cartella separata.
 Verifica inserimento, modifica, eliminazione, export CSV/PDF, import CSV,
 backup/ripristino e riapertura dell’app prima di usare il database principale.
 

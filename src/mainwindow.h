@@ -1,6 +1,7 @@
 #pragma once
 
 #include "database.h"
+#include "archiveanalysis.h"
 #include "searchfilter.h"
 #include <QMainWindow>
 #include <optional>
@@ -99,6 +100,11 @@ private:
     QPushButton *m_importButton{};
     QPushButton *m_exportCsvButton{};
     QPushButton *m_exportPdfButton{};
+    ArchiveAnalysis::Filters m_advanced;
+    QStringList m_siteNames;
+    QPushButton *m_advancedButton{}, *m_platformButton{}, *m_clearFilters{};
+    QAction *m_integrityAction{};
+    QLabel *m_filterSummary{};
     QPushButton *m_monthlySummaryButton{};
     QPushButton *m_backupButton{};
     QLabel *m_emptyState{};

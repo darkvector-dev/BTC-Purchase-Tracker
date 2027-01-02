@@ -134,8 +134,29 @@ bool prepareFile(const QString &databasePath, QString &reference, QString &sourc
 }
 
 bool Attachments::prepare(const QString &databasePath, Purchase *p, QString *error) {
-    return prepareFile(databasePath, p->transactionJson, p->jsonSource, Kind::Json, error)
-        && prepareFile(databasePath, p->screenshot, p->screenshotSource, Kind::Image, error);
+    if (!prepareFile(databasePath, p->transactionJson, p->jsonSource, Kind::Json, error)) return false;
+    if (p->pastedPng.isEmpty())
+        return prepareFile(databasePath, p->screenshot, p->screenshotSource, Kind::Image, error);
+    const auto hash = QCryptographicHash::hash(p->pastedPng, QCryptographicHash::Sha256).toHex();
+    const QString ref = "Allegati/" + QString::fromLatin1(hash) + ".png";
+    const auto target = path(databasePath, ref);
+    if (target.isEmpty() || !QDir().mkpath(QFileInfo(target).absolutePath())) {
+        setError("Cartella Allegati non disponibile.", "Allegati folder unavailable.", error);
+        return false;
+    }
+    if (!QFile::exists(target)) {
+        QSaveFile out(target);
+        if (!out.open(QIODevice::WriteOnly) || out.write(p->pastedPng) != p->pastedPng.size()
+            || !out.commit()) {
+            setError("Salvataggio PNG non riuscito.", "Could not save PNG.", error);
+            return false;
+        }
+    }
+    if (!verify(databasePath, ref, error)) return false;
+    p->screenshot = ref;
+    p->screenshotSource.clear();
+    p->pastedPng.clear();
+    return true;
 }
 
 bool Attachments::copyReference(const QString &sourceDatabase, const QString &targetDatabase,

@@ -21,6 +21,7 @@ struct Purchase {
     QString screenshotSource; // Solo durante il salvataggio, mai nel database.
     QString paymentHash;
     QString transactionJson; // Percorso relativo in Allegati.
+    QByteArray pastedPng; // Transient, discard on cancel.
     QString jsonSource; // Solo durante il salvataggio.
 };
 
@@ -34,6 +35,7 @@ public:
     bool open(const QString &filePath, QString *error = nullptr);
     void close();
     QString filePath() const { return m_filePath; }
+    bool checkIntegrity() const;
     bool backupTo(const QString &destinationPath, QString *error = nullptr) const;
 
     bool hasStoredCurrency() const { return m_hasStoredCurrency; }

@@ -1,3 +1,7 @@
+#include <QKeyEvent>
+#include "attachments.h"
+#include <QCheckBox>
+#include <QClipboard>
 #include "purchasedialog.h"
 
 #include <QApplication>
@@ -110,6 +114,71 @@ int main(int argc, char *argv[]) {
         const auto updated = db.purchases().first();
         if (!updated.transactionJson.isEmpty() || updated.screenshot != saved.screenshot
             || updated.paymentHash != saved.paymentHash) ++failures;
+    }
+    const auto example = QFileInfo(QString::fromUtf8(__FILE__)).absoluteDir().filePath("fixtures/order1001-summary.json");
+    for (int mode = 0; mode < 5; ++mode) {
+        PurchaseDialog dialog(nullptr, AppCurrency::Currency::Euro, nullptr, db.filePath(), {"Example", "RoboSats"});
+        dialog.show();
+        auto *site = dialog.findChild<QLineEdit *>("purchaseSite");
+        auto *sats = dialog.findChild<QLineEdit *>("purchaseSats");
+        auto *view = dialog.findChild<QPushButton *>("viewJSON");
+        auto *amount = dialog.findChild<QLineEdit *>("purchaseAmount");
+        if (!site->completer()) ++failures;
+        if (mode == 3) {
+            select(dialog, "selectJSON", example);
+            if (!site->text().isEmpty() || !sats->text().isEmpty() || !view->isEnabled()) ++failures;
+            amount->setText("17");
+        }
+        bool preview = false;
+        QTimer watcher;
+        QObject::connect(&watcher, &QTimer::timeout, &dialog, [&] {
+            auto *box = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            if (!box || box->objectName() != "importPreview") return;
+            preview = true;
+            auto *apply = box->findChild<QPushButton *>("applyProposal");
+            if (!apply || apply->isEnabled()) { ++failures; box->reject(); return; }
+            if (mode == 0) { box->reject(); return; }
+            if (mode == 1) { box->findChild<QPushButton *>("attachOnly")->click(); return; }
+            if (mode == 2) box->findChild<QCheckBox *>("keepJSON")->setChecked(false);
+            if (box->findChild<QCheckBox *>("useAmount")->isChecked() == (mode == 3)) ++failures;
+            box->findChild<QCheckBox *>("receiptConfirmed")->click();
+            if (!apply->isEnabled()) { ++failures; box->reject(); return; }
+            apply->click();
+        });
+        watcher.start(5);
+        if (mode == 3) dialog.findChild<QPushButton *>("fillJSON")->click();
+        else select(dialog, "fillJSON", example);
+        watcher.stop();
+        if (!preview || view->isEnabled() != (mode != 0 && mode != 2)) ++failures;
+        if (mode < 2) {
+            if (!site->text().isEmpty() || !sats->text().isEmpty()) ++failures;
+            dialog.reject();
+            continue;
+        }
+        if (site->text() != "RoboSats" || sats->text() != "159320") return 1;
+        QApplication::clipboard()->setImage(image);
+        if (mode == 2) {
+            dialog.activateWindow();
+            QApplication::processEvents();
+            QKeyEvent paste(QEvent::KeyPress, Qt::Key_V, Qt::ControlModifier);
+            QApplication::sendEvent(site, &paste);
+        } else dialog.findChild<QPushButton *>("pasteScreenshot")->click();
+        if (!dialog.findChild<QPushButton *>("viewScreenshot")->isEnabled()) ++failures;
+        QMetaObject::invokeMethod(&dialog, "validateAndAccept", Qt::DirectConnection);
+        auto purchase = dialog.purchase();
+        if (dialog.result() != QDialog::Accepted || purchase.euroCents != (mode == 3 ? 1700 : 5000)
+            || purchase.sats != 159320 || purchase.pastedPng.isEmpty() || !purchase.txid.isEmpty()
+            || purchase.paymentHash != QString(64, 'a') || purchase.notes.contains(QString(64, 'b'))
+            || purchase.jsonSource.isEmpty() != (mode == 2)) ++failures;
+        if (mode == 4) {
+            if (!db.addPurchase(purchase)) return 1;
+            const auto rows = db.purchases();
+            bool found = false;
+            for (const auto &row : rows)
+                if (row.sats == 159320 && Attachments::verify(db.filePath(),row.transactionJson,nullptr)
+                    && Attachments::verify(db.filePath(),row.screenshot,nullptr)) found = true;
+            if (!found) ++failures;
+        }
     }
     if (!failures) QTextStream(stdout) << "Purchase dialog tests passed.\n";
     return failures ? 1 : 0;

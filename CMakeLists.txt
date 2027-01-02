@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(BTCPurchaseTracker VERSION 1.6.0 LANGUAGES CXX)
+project(BTCPurchaseTracker VERSION 1.7.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -13,8 +13,17 @@ set(CMAKE_AUTOUIC ON)
 find_package(Qt6 REQUIRED COMPONENTS Widgets Sql)
 include(CTest)
 
+set(IMPORT_SOURCES
+    src/importers/jsonimporter.cpp src/importers/jsonimporter.h
+    src/importers/robosats.cpp src/importers/robosats.h
+    src/importpreview.cpp
+)
+
 add_executable(btc-purchase-tracker
     src/main.cpp
+    ${IMPORT_SOURCES}
+    src/archiveviews.cpp src/archiveviews.h
+    src/archiveanalysis.cpp src/archiveanalysis.h
     src/theme.cpp
     src/theme.h
     src/diagnosticlog.cpp
@@ -79,6 +88,8 @@ if(BUILD_TESTING)
 
     add_executable(btc-purchase-details-tests
         tests/details_tests.cpp
+        src/archiveanalysis.cpp src/monthlystats.cpp
+        src/importers/jsonimporter.cpp src/importers/robosats.cpp
         src/database.cpp
         src/attachments.cpp
         src/backup.cpp
@@ -94,6 +105,7 @@ if(BUILD_TESTING)
 
     add_executable(btc-purchase-dialog-tests
         tests/purchasedialog_tests.cpp
+        ${IMPORT_SOURCES}
         src/purchasedialog.cpp
         src/purchasedialog.h
         src/csvutils.cpp

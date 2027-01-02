@@ -16,7 +16,8 @@ public:
         QWidget *parent,
         AppCurrency::Currency currency,
         const Purchase *initial = nullptr,
-        const QString &databasePath = {}
+        const QString &databasePath = {},
+        const QStringList &sites = {}
     );
     static void viewAttachment(QWidget *parent, const QString &databasePath,
                                const QString &reference, const QString &source = {});
@@ -28,6 +29,9 @@ private slots:
     void validateAndAccept();
 
 private:
+    bool reviewJson(const QByteArray &bytes, bool selecting);
+    bool eventFilter(QObject *watched, QEvent *event) override;
+    bool m_dateEdited = false;
     QDateEdit *m_date{};
     QLineEdit *m_site{};
     QLineEdit *m_amount{};

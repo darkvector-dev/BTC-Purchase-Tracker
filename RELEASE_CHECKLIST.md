@@ -1,8 +1,18 @@
-# Release 1.6.0
+# Release 1.7.0
+
+## Upgrade and feature checks
+
+- In a test profile, restore a 1.6.0 ZIP into an empty folder. Close 1.6.0 and verify that 1.7.0 reopens the same test archive with the saved language, date format and theme.
+- Follow [TEST_IT.md](TEST_IT.md). Exercise manual entry, plain attachment, RoboSats preview, cancel, existing values, attaching or discarding the original and reopening a 1.6.0 attachment. Confirm sales and mismatched currencies are blocked.
+- Check clipboard text and images, replacement confirmation, shortcuts on each OS, site suggestions, combined filters, platform totals and read-only integrity reporting. On macOS exercise both file and folder selection.
+- Use only synthetic summaries for public reports. Confirm no JSON payload appears in the log, CSV or PDF.
+- Verify the original macOS name `BTC Purchase Tracker.app`, bundle ID `org.darkvectordev.btc-purchase-tracker` and version 1.7.0. Check the executable and DMG filenames.
 
 ## Final build checks
 
-- Build the same 1.6.0 revision on Linux x86_64, Windows x64 and macOS arm64.
+- In the source ZIP, keep `LICENSE`, `licenses/` and `THIRD_PARTY.md`. Exclude the root-level `LICENSE.txt` duplicate. Binary packaging scripts generate their own copies from `LICENSE`.
+
+- Build the same 1.7.0 revision on Linux x86_64, Windows x64 and macOS arm64.
   Check all five CTest suites and launch the extracted packages on each platform.
 - Verify version labels in Welcome, About, the macOS bundle, BUILD-INFO and packages.
 - On a copy of a 1.5.1 archive, check currency, amounts, notes, TX/IDs, screenshots
@@ -86,9 +96,9 @@ version labels and documentation.
 - Confirm all SHA-256 files against their corresponding download.
 - For the public release, keep each Actions download as an outer ZIP with
   the package and its matching SHA-256 file inside. Check the exact filenames.
-  - BTC-Purchase-Tracker-1.6.0-Windows-x64.zip (portable ZIP inside)
-  - BTC-Purchase-Tracker-1.6.0-x86_64.zip (AppImage inside)
-  - BTC-Purchase-Tracker-1.6.0-macOS-arm64.zip (DMG inside)
+  - BTC-Purchase-Tracker-1.7.0-Windows-x64.zip (portable ZIP inside)
+  - BTC-Purchase-Tracker-1.7.0-x86_64.zip (AppImage inside)
+  - BTC-Purchase-Tracker-1.7.0-macOS-arm64.zip (DMG inside)
 - Generate checksums.txt from those three final outer ZIPs. Verify both levels
   independently and attach checksums.txt alongside the three ZIPs.
 - Preserve the Windows and macOS Qt Base and Qt SVG source archives emitted by Actions;
